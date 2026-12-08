@@ -9,7 +9,7 @@
   <meta name="color-scheme" content="dark">
   <link rel="canonical" href="https://intragravity.cyou/">
 
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
   <meta property="og:type" content="website">
@@ -24,14 +24,14 @@
   <meta property="og:image:alt" content="Logotipo de Intragravity">
   <meta name="twitter:card" content="summary_large_image">
 
-  <!-- Fuentes sin bloquear el render. Unbounded solo trae las letras del título. -->
+  <!-- El título usa Unbounded alojada aquí (solo sus letras, 1.4 KB) para pintarse al instante.
+       El resto de fuentes llega de Google sin bloquear el render. -->
+  <link rel="preload" href="assets/fonts/unbounded-700-hero.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Lexend+Exa:wght@300&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700&text=SOFTWAREFACTORY%20&display=swap" media="print" onload="this.media='all'">
   <noscript>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Lexend+Exa:wght@300&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700&text=SOFTWAREFACTORY%20&display=swap">
   </noscript>
 
   <link rel="stylesheet" href="styles.css">
@@ -80,13 +80,23 @@
       </div>
       <p class="editor__hint">JPG, PNG, WebP o SVG. También puedes arrastrarla aquí.</p>
 
-      <label class="field">
-        <span class="field__label">Nombre</span>
-        <input class="field__input" id="editor-name" name="name" required maxlength="40" autocomplete="off">
-      </label>
+      <div class="field-row">
+        <label class="field">
+          <span class="field__label">Nombre</span>
+          <input class="field__input" id="editor-name" name="name" required maxlength="40" autocomplete="off">
+        </label>
+        <label class="field">
+          <span class="field__label">MRR</span>
+          <input class="field__input" id="editor-mrr" name="mrr" maxlength="32" placeholder="$0 USD" autocomplete="off">
+        </label>
+      </div>
       <label class="field">
         <span class="field__label">URL</span>
         <input class="field__input" id="editor-url" name="url" type="url" required pattern="https?://.+" placeholder="https://" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="field">
+        <span class="field__label">Descripción <span class="field__count" id="editor-count" aria-hidden="true"></span></span>
+        <textarea class="field__input field__input--area" id="editor-description" name="description" maxlength="240" rows="3" placeholder="Qué hace este software, en una o dos frases."></textarea>
       </label>
 
       <p class="editor__status" id="editor-status" role="status" aria-live="polite"></p>
@@ -97,5 +107,20 @@
       </div>
     </form>
   </dialog>
+
+  <!-- Información de una card (se abre con la i) -->
+  <div class="info" id="info" role="dialog" aria-modal="false" aria-labelledby="info-title" hidden>
+    <div class="info__head">
+      <button class="card__btn info__close" id="info-close" type="button" aria-label="Cerrar información">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
+      </button>
+      <h2 class="info__title" id="info-title"></h2>
+    </div>
+    <p class="info__desc" id="info-desc"></p>
+    <div class="info__mrr">
+      <span class="info__label">MRR</span>
+      <span class="info__value" id="info-mrr"></span>
+    </div>
+  </div>
 </body>
 </html>

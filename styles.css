@@ -3,6 +3,16 @@
    Sobrio, minimalista y premium. Un solo acento (ámbar) usado con moderación.
    ========================================================================== */
 
+/* Unbounded 700 (licencia OFL), recortada a las letras de "SOFTWARE FACTORY".
+   Si cambias el texto del título, vuelve a generar este archivo con las letras nuevas. */
+@font-face {
+  font-family: "Unbounded";
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url("assets/fonts/unbounded-700-hero.woff2") format("woff2");
+}
+
 :root {
   --bg: #0A0A0C;
   --ink: #EDEBE6;
@@ -133,6 +143,7 @@ svg {
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: 0.04em;
+  font-kerning: none; /* igual antes y después de partir el título en letras */
   text-align: center;
   text-transform: uppercase;
   --delay: 200ms;
@@ -371,12 +382,11 @@ svg {
   opacity: 1;
 }
 
-/* --- Lápiz de edición --------------------------------------------------- */
+/* --- Botones sobre la card: información (izquierda) y lápiz (derecha) --- */
 
-.card__edit {
+.card__btn {
   position: absolute;
   top: 10px;
-  right: 10px;
   z-index: 3;
   display: grid;
   place-items: center;
@@ -388,8 +398,6 @@ svg {
   background: rgb(10 10 12 / 0.62);
   color: var(--ink);
   cursor: pointer;
-  opacity: 0;
-  translate: 0 -4px;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   transition:
@@ -399,7 +407,7 @@ svg {
     background-color 250ms var(--ease);
 }
 
-.card__edit svg {
+.card__btn svg {
   width: 15px;
   height: 15px;
   fill: none;
@@ -409,28 +417,146 @@ svg {
   stroke-linejoin: round;
 }
 
+.card__btn:hover {
+  border-color: rgb(var(--ink-rgb) / 0.5);
+  background: rgb(10 10 12 / 0.82);
+}
+
+.card__btn:focus-visible {
+  outline: 1px solid rgb(var(--ink-rgb) / 0.7);
+  outline-offset: 3px;
+}
+
+/* La (i) siempre está a la vista, discreta, para que los visitantes la encuentren */
+.card__info {
+  left: 10px;
+  opacity: 0.6;
+}
+
+.card__info svg {
+  stroke-width: 2;
+}
+
+/* El lápiz solo aparece al pasar el mouse */
+.card__edit {
+  right: 10px;
+  opacity: 0;
+  translate: 0 -4px;
+}
+
+.grid__item:hover .card__info,
+.grid__item:focus-within .card__info {
+  opacity: 1;
+}
+
 .grid__item:hover .card__edit,
 .grid__item:focus-within .card__edit {
   opacity: 1;
   translate: 0 0;
 }
 
-.card__edit:hover {
-  border-color: rgb(var(--ink-rgb) / 0.5);
-  background: rgb(10 10 12 / 0.82);
-}
-
-.card__edit:focus-visible {
-  outline: 1px solid rgb(var(--ink-rgb) / 0.7);
-  outline-offset: 3px;
-}
-
-/* Sin hover (pantallas táctiles): el lápiz queda visible */
+/* Sin hover (pantallas táctiles): ambos botones quedan visibles */
 @media (hover: none) {
+  .card__info,
   .card__edit {
     opacity: 0.85;
     translate: 0 0;
   }
+}
+
+/* La card se mantiene "activa" mientras su información está abierta */
+.grid__item.is-info-open {
+  scale: 1.04;
+}
+
+.grid__item.is-info-open .card {
+  border-color: var(--line-hover);
+}
+
+/* --- Panel de información ----------------------------------------------- */
+
+.info {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: calc(100dvh - 16px);
+  padding: 10px 18px 18px 10px;
+  overflow-y: auto;
+  border: 1px solid var(--line-hover);
+  border-radius: var(--radius);
+  background: rgb(12 12 15 / 0.96); /* casi opaco: se lee igual sobre imágenes claras o de color */
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.5);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: info-in 260ms var(--ease);
+}
+
+.info[hidden] {
+  display: none;
+}
+
+.info__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 34px;
+}
+
+/* El botón de cerrar queda justo donde estaba la (i) */
+.info__close {
+  position: static;
+  flex: none;
+}
+
+.info__title {
+  --tracking: 0.26em;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 300;
+  letter-spacing: var(--tracking);
+  text-transform: uppercase;
+}
+
+.info__desc {
+  flex: 1 1 auto;
+  margin: 0;
+  padding-left: 8px;
+  color: rgb(var(--ink-rgb) / 0.86);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.info__desc.is-empty {
+  color: var(--muted);
+}
+
+.info__mrr {
+  display: grid;
+  gap: 4px;
+  margin-left: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.info__label {
+  --tracking: 0.32em;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  font-weight: 300;
+  letter-spacing: var(--tracking);
+}
+
+.info__value {
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 1rem + 0.6vw, 1.55rem);
+  font-weight: 300;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
 }
 
 /* --- Card "Próximamente" ------------------------------------------------ */
@@ -511,9 +637,10 @@ svg {
 /* --- Editor ------------------------------------------------------------- */
 
 .editor {
-  width: min(440px, calc(100vw - 32px));
+  width: min(460px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   padding: 0;
+  overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: #111114;
@@ -644,10 +771,28 @@ svg {
   gap: 6px;
 }
 
+.field-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 12px;
+}
+
 .field__label {
+  display: flex;
+  justify-content: space-between;
   color: var(--muted);
   font-size: 0.72rem;
   letter-spacing: 0.04em;
+}
+
+.field__count {
+  font-variant-numeric: tabular-nums;
+}
+
+.field__input--area {
+  min-height: 84px;
+  resize: vertical;
+  line-height: 1.5;
 }
 
 .field__input {
@@ -746,6 +891,10 @@ svg {
   from { opacity: 0; translate: 0 10px; }
 }
 
+@keyframes info-in {
+  from { opacity: 0; scale: 0.98; }
+}
+
 @keyframes ripple {
   0%   { scale: 0; opacity: 0; }
   12%  { opacity: 1; }
@@ -767,8 +916,13 @@ svg {
 @media (prefers-reduced-motion: reduce) {
   .reveal,
   .starfield,
-  .editor[open] {
+  .editor[open],
+  .info {
     animation: none;
+  }
+
+  .grid__item.is-info-open {
+    scale: none;
   }
 
   .card__wave {

@@ -18,8 +18,8 @@ rsync -az --delete -e "ssh -i $KEY" \
   --exclude 'README.md' --exclude 'deploy.sh' --exclude 'api' --exclude 'data' \
   ./ "$HOST:$WEB/"
 
-# 2. API
-rsync -az -e "ssh -i $KEY" --exclude '__pycache__' api/ "$HOST:$API_DIR/"
+# 2. API (se anota si algo cambió, para reiniciarla solo en ese caso)
+api_changes=$(rsync -az --itemize-changes -e "ssh -i $KEY" --exclude '__pycache__' api/ "$HOST:$API_DIR/" | grep -c '^<f' || true)
 
 # 3. Primera vez: data/products.json se crea con los productos de main.js
 seed=$(node -e '
@@ -29,8 +29,11 @@ seed=$(node -e '
 ')
 printf '%s\n' "$seed" | "${SSH[@]}" "mkdir -p $WEB/data/uploads && { [ -s $WEB/data/products.json ] || cat > $WEB/data/products.json; }"
 
-# 4. Arranca o reinicia la API
-"${SSH[@]}" "cd $API_DIR && sudo docker compose up -d --quiet-pull >/dev/null 2>&1 && sudo docker compose restart api >/dev/null 2>&1"
+# 4. Arranca la API si no está corriendo; la reinicia solo si su código cambió
+#    (reiniciarla sin motivo cortaría una edición en curso)
+restart=""
+[ "$api_changes" -gt 0 ] && restart="&& sudo docker compose restart api >/dev/null 2>&1"
+"${SSH[@]}" "cd $API_DIR && sudo docker compose up -d --quiet-pull >/dev/null 2>&1 $restart"
 
 status=$(curl -s -o /dev/null -w '%{http_code}' "$SITE/")
 echo "Publicado en $SITE (HTTP $status)"

@@ -14,16 +14,17 @@
    1. PRODUCTOS por defecto.
    id: identificador fijo (minúsculas, sin espacios) · name: nombre visible
    url: a dónde lleva la card · image: imagen que cubre la card
+   description y mrr: lo que muestra el botón (i); se editan también con el lápiz
    Si en el servidor existe data/products.json (se crea al editar con el lápiz),
    esa lista manda sobre esta.
    Con menos de 6 productos, los huecos se rellenan con "Próximamente".
    -------------------------------------------------------------------------- */
 const PRODUCTS = [
-  { id: 'spark',          name: 'Spark',          url: 'https://spark.intragravity.cyou',         image: 'assets/covers/spark.svg' },
-  { id: 'prisma',         name: 'Prisma',         url: 'https://prisma.intragravity.cyou',        image: 'assets/covers/prisma.svg' },
-  { id: 'padel-operator', name: 'Padel Operator', url: 'https://padeloperator.intragravity.cyou', image: 'assets/covers/padel-operator.svg' },
-  { id: 'visitrush',      name: 'VisitRush',      url: 'https://visitrush.intragravity.cyou',     image: 'assets/covers/visitrush.svg' },
-  { id: 'shotery',        name: 'Shotery',        url: 'https://shotery.com',                     image: 'assets/covers/shotery.svg' },
+  { id: 'spark',          name: 'Spark',          url: 'https://spark.intragravity.cyou',         image: 'assets/covers/spark.svg',          description: '', mrr: '' },
+  { id: 'prisma',         name: 'Prisma',         url: 'https://prisma.intragravity.cyou',        image: 'assets/covers/prisma.svg',         description: '', mrr: '' },
+  { id: 'padel-operator', name: 'Padel Operator', url: 'https://padeloperator.intragravity.cyou', image: 'assets/covers/padel-operator.svg', description: '', mrr: '' },
+  { id: 'visitrush',      name: 'VisitRush',      url: 'https://visitrush.intragravity.cyou',     image: 'assets/covers/visitrush.svg',      description: '', mrr: '' },
+  { id: 'shotery',        name: 'Shotery',        url: 'https://shotery.com',                     image: 'assets/covers/shotery.svg',        description: '', mrr: '' },
 ];
 
 const DATA_URL = 'data/products.json';
@@ -38,6 +39,7 @@ const grid = document.getElementById('product-grid');
 let products = PRODUCTS.map((p) => ({ ...p }));
 
 const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
+const INFO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v6M12 7.25h.01"/></svg>';
 
 function el(tag, className) {
   const node = document.createElement(tag);
@@ -99,18 +101,27 @@ function productCard({ name, url, image }) {
   return card;
 }
 
-function editButton(product, index) {
-  const button = el('button', 'card__edit');
+function cardButton(kind, label, icon, index) {
+  const button = el('button', `card__btn card__${kind}`);
   button.type = 'button';
   button.dataset.index = String(index);
-  button.setAttribute('aria-label', `Editar ${product.name}`);
-  button.title = 'Editar';
-  button.innerHTML = PENCIL;
+  button.setAttribute('aria-label', label);
+  button.title = kind === 'info' ? 'Información' : 'Editar';
+  button.innerHTML = icon;
+  if (kind === 'info') {
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-controls', 'info');
+    button.setAttribute('aria-expanded', 'false');
+  }
   return button;
 }
 
 function fillProductItem(item, product, index) {
-  item.replaceChildren(productCard(product), editButton(product, index));
+  item.replaceChildren(
+    productCard(product),
+    cardButton('info', `Información de ${product.name}`, INFO_ICON, index),
+    cardButton('edit', `Editar ${product.name}`, PENCIL, index),
+  );
 }
 
 function comingSoonCard() {
@@ -217,9 +228,115 @@ function bindCardEffects() {
   });
 
   grid.addEventListener('click', (e) => {
-    const button = e.target instanceof Element && e.target.closest('.card__edit');
-    if (button) openEditor(Number(button.dataset.index));
+    const button = e.target instanceof Element && e.target.closest('.card__btn');
+    if (!button) return;
+    const index = Number(button.dataset.index);
+    if (button.classList.contains('card__edit')) openEditor(index);
+    else toggleInfo(index);
   });
+}
+
+/* --------------------------------------------------------------------------
+   Información (i): descripción breve y MRR, sobre la propia card.
+   En cards angostas (móvil) el panel se ensancha para que el texto se lea bien.
+   -------------------------------------------------------------------------- */
+
+const info = {
+  panel: document.getElementById('info'),
+  close: document.getElementById('info-close'),
+  title: document.getElementById('info-title'),
+  desc: document.getElementById('info-desc'),
+  mrr: document.getElementById('info-mrr'),
+  index: -1,
+};
+
+const MIN_INFO_WIDTH = 270;
+
+function infoItem() {
+  return grid.children[info.index];
+}
+
+function placeInfo() {
+  const item = infoItem();
+  if (!item) return;
+  const card = item.querySelector('.card');
+  const rect = card.getBoundingClientRect();
+  // Tamaño final de la card (con el zoom de 1.04 aunque la transición siga en curso)
+  const k = reducedMotion.matches ? 1 : 1.04;
+  const w = card.offsetWidth * k;
+  const h = card.offsetHeight * k;
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const vw = document.documentElement.clientWidth;
+  const vh = window.innerHeight;
+
+  const width = Math.min(Math.max(w, MIN_INFO_WIDTH), vw - 16);
+  info.panel.style.width = `${width}px`;
+  info.panel.style.minHeight = `${h}px`;
+  const left = Math.min(Math.max(cx - width / 2, 8), vw - width - 8);
+  const top = Math.min(Math.max(cy - h / 2, 8), Math.max(8, vh - info.panel.offsetHeight - 8));
+  info.panel.style.left = `${left}px`;
+  info.panel.style.top = `${top}px`;
+}
+
+function openInfo(index) {
+  const product = products[index];
+  if (!product) return;
+  closeInfo(false);
+  info.index = index;
+
+  info.title.textContent = product.name;
+  const description = (product.description || '').trim();
+  info.desc.textContent = description || 'Descripción próximamente.';
+  info.desc.classList.toggle('is-empty', !description);
+  info.mrr.textContent = (product.mrr || '').trim() || '—';
+
+  const item = infoItem();
+  item.classList.add('is-info-open');
+  item.querySelector('.card__info').setAttribute('aria-expanded', 'true');
+  info.panel.hidden = false;
+  placeInfo();
+  info.close.focus({ preventScroll: true });
+}
+
+function closeInfo(returnFocus = true) {
+  if (info.index < 0) return;
+  const item = infoItem();
+  const button = item && item.querySelector('.card__info');
+  if (item) item.classList.remove('is-info-open');
+  if (button) button.setAttribute('aria-expanded', 'false');
+  info.panel.hidden = true;
+  info.index = -1;
+  if (returnFocus && button) button.focus({ preventScroll: true });
+}
+
+function toggleInfo(index) {
+  if (info.index === index) closeInfo();
+  else openInfo(index);
+}
+
+function bindInfo() {
+  info.close.addEventListener('click', () => closeInfo());
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && info.index >= 0) closeInfo();
+  });
+
+  // Clic fuera del panel: se cierra (el clic en otra (i) abre la suya)
+  document.addEventListener('pointerdown', (e) => {
+    if (info.index < 0 || !(e.target instanceof Element)) return;
+    if (info.panel.contains(e.target) || e.target.closest('.card__info')) return;
+    closeInfo(false);
+  });
+
+  // Si el foco sale del panel con el teclado, también se cierra
+  info.panel.addEventListener('focusout', (e) => {
+    const next = e.relatedTarget;
+    if (next instanceof Element && !info.panel.contains(next) && !next.closest('.card__info')) closeInfo(false);
+  });
+
+  window.addEventListener('resize', placeInfo);
+  window.addEventListener('scroll', placeInfo, { passive: true });
 }
 
 /* --------------------------------------------------------------------------
@@ -234,6 +351,9 @@ const editor = {
   file: document.getElementById('editor-file'),
   name: document.getElementById('editor-name'),
   url: document.getElementById('editor-url'),
+  mrr: document.getElementById('editor-mrr'),
+  description: document.getElementById('editor-description'),
+  count: document.getElementById('editor-count'),
   status: document.getElementById('editor-status'),
   save: document.getElementById('editor-save'),
   index: -1,
@@ -245,13 +365,21 @@ function setStatus(message, isError = false) {
   editor.status.classList.toggle('is-error', isError);
 }
 
+function updateCount() {
+  editor.count.textContent = `${editor.description.value.length}/${editor.description.maxLength}`;
+}
+
 function openEditor(index) {
   const product = products[index];
   if (!product) return;
+  closeInfo(false);
   editor.index = index;
   editor.image = null;
   editor.name.value = product.name;
   editor.url.value = product.url;
+  editor.mrr.value = product.mrr || '';
+  editor.description.value = product.description || '';
+  updateCount();
   editor.file.value = '';
   if (product.image) editor.preview.src = product.image;
   else editor.preview.removeAttribute('src');
@@ -260,7 +388,10 @@ function openEditor(index) {
   editor.dialog.showModal();
 }
 
-// Redimensiona en el navegador (máx. 1600 px) y convierte a WebP, o a JPEG si no hay WebP
+// Redimensiona en el navegador y convierte a WebP, o a JPEG si el navegador no exporta WebP (Safari).
+// 1200 px cubren de sobra una card (~370 px de ancho, ×2 en pantallas retina).
+const MAX_IMAGE_SIDE = 1200;
+
 async function prepareImage(file) {
   if (!file || !file.type.startsWith('image/')) throw new Error('El archivo no es una imagen.');
   const src = URL.createObjectURL(file);
@@ -271,15 +402,15 @@ async function prepareImage(file) {
       image.onerror = () => reject(new Error('No se pudo leer la imagen.'));
       image.src = src;
     });
-    const w0 = img.naturalWidth || 1600;
-    const h0 = img.naturalHeight || 984;
-    const scale = Math.min(1, 1600 / w0, 1600 / h0);
+    const w0 = img.naturalWidth || MAX_IMAGE_SIDE;
+    const h0 = img.naturalHeight || Math.round(MAX_IMAGE_SIDE * 0.615);
+    const scale = Math.min(1, MAX_IMAGE_SIDE / w0, MAX_IMAGE_SIDE / h0);
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(w0 * scale));
     canvas.height = Math.max(1, Math.round(h0 * scale));
     canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-    let data = canvas.toDataURL('image/webp', 0.86);
-    if (!data.startsWith('data:image/webp')) data = canvas.toDataURL('image/jpeg', 0.88);
+    let data = canvas.toDataURL('image/webp', 0.82);
+    if (!data.startsWith('data:image/webp')) data = canvas.toDataURL('image/jpeg', 0.8);
     return data;
   } finally {
     URL.revokeObjectURL(src);
@@ -322,7 +453,14 @@ async function saveEditor(e) {
       ({ image } = await api(API.images, 'POST', { id: current.id, data: editor.image }));
     }
     const next = products.map((p, i) => (i === editor.index
-      ? { ...p, name: editor.name.value.trim(), url: editor.url.value.trim(), image }
+      ? {
+        ...p,
+        name: editor.name.value.trim(),
+        url: editor.url.value.trim(),
+        image,
+        mrr: editor.mrr.value.trim(),
+        description: editor.description.value.trim(),
+      }
       : p));
     const saved = await api(API.products, 'PUT', next);
     products = saved.products;
@@ -340,6 +478,7 @@ async function saveEditor(e) {
 function bindEditor() {
   editor.form.addEventListener('submit', saveEditor);
   editor.file.addEventListener('change', () => pickImage(editor.file.files[0]));
+  editor.description.addEventListener('input', updateCount);
 
   editor.dialog.addEventListener('click', (e) => {
     if (e.target === editor.dialog || (e.target instanceof Element && e.target.closest('[data-close]'))) {
@@ -386,8 +525,11 @@ function splitHero(title) {
   return [...title.querySelectorAll('.hero__char')];
 }
 
-function flipLetters(chars) {
-  if (!chars.length || typeof Element.prototype.animate !== 'function') return;
+// El título se parte en letras justo antes del primer volteo: hasta entonces es un solo
+// bloque de texto, que el navegador pinta de inmediato (y cuenta como LCP).
+function flipLetters(title) {
+  if (typeof Element.prototype.animate !== 'function') return;
+  let chars = null;
 
   const FLIP = 1700;  // ms en voltearse
   const HOLD = 2600;  // ms de cabeza
@@ -410,7 +552,10 @@ function flipLetters(chars) {
   }
 
   function tick() {
-    if (!reducedMotion.matches && !document.hidden) flipOne();
+    if (!reducedMotion.matches && !document.hidden) {
+      chars ??= splitHero(title);
+      flipOne();
+    }
     setTimeout(tick, 1500 + Math.random() * 1700);
   }
 
@@ -647,8 +792,9 @@ function starfield(canvas) {
 
 document.getElementById('year').textContent = String(new Date().getFullYear());
 bindCardEffects();
+bindInfo();
 bindEditor();
-flipLetters(splitHero(document.getElementById('hero')));
+flipLetters(document.getElementById('hero'));
 
 loadProducts().then((list) => {
   products = list;

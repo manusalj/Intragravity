@@ -33,6 +33,9 @@ ID_RE = re.compile(r"^[a-z0-9-]{1,40}$")
 URL_RE = re.compile(r"^https?://[^\s<>\"']{1,300}$")
 IMAGE_RE = re.compile(r"^(assets/[\w./-]{1,200}|data/uploads/[\w.-]{1,120}|https://[^\s<>\"']{1,500})$")
 DATA_URL_RE = re.compile(r"^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$")
+CONTROL_RE = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")  # deja pasar solo los saltos de línea
+MAX_DESCRIPTION = 240
+MAX_MRR = 32
 
 lock = threading.Lock()
 
@@ -63,6 +66,8 @@ def clean_products(items) -> list:
         name = str(item.get("name", "")).strip()
         url = str(item.get("url", "")).strip()
         image = str(item.get("image") or "").strip()
+        description = CONTROL_RE.sub("", str(item.get("description") or "")).strip()
+        mrr = CONTROL_RE.sub("", str(item.get("mrr") or "")).replace("\n", " ").strip()
         if not ID_RE.match(pid) or pid in seen:
             raise ValueError(f"Identificador inválido: {pid!r}")
         if not 0 < len(name) <= 40:
@@ -71,8 +76,12 @@ def clean_products(items) -> list:
             raise ValueError("La URL debe empezar con http:// o https://")
         if image and (not IMAGE_RE.match(image) or ".." in image):
             raise ValueError("Ruta de imagen inválida")
+        if len(description) > MAX_DESCRIPTION:
+            raise ValueError(f"La descripción admite hasta {MAX_DESCRIPTION} caracteres")
+        if len(mrr) > MAX_MRR:
+            raise ValueError(f"El MRR admite hasta {MAX_MRR} caracteres")
         seen.add(pid)
-        out.append({"id": pid, "name": name, "url": url, "image": image})
+        out.append({"id": pid, "name": name, "url": url, "image": image, "description": description, "mrr": mrr})
     return out
 
 
