@@ -1,446 +1,413 @@
-/* ============================================================
-   Intragravity — main.js
-   Configuración de productos, renderizado de la cuadrícula,
-   entrada escalonada de la página, efectos hover (ondas) y
-   fondo canvas animado.
-   ============================================================ */
+/* ==========================================================================
+   Intragravity · main.js
+   1. Productos (configuración editable)
+   2. Render de cards
+   3. Efectos de hover / foco (ondas y brillo)
+   4. Campo de estrellas (canvas)
+   ========================================================================== */
 
-/* ------------------------------------------------------------
-   1. CONFIGURACIÓN DE PRODUCTOS (editar aquí)
-   ------------------------------------------------------------
-   Cada producto define: nombre, ruta del logo y URL de redirección.
-   Las webs son nombre.intragravity.cyou (excepto shotery.com).
-   Cuando compréis los .com definitivos, cambiad solo el campo `url`.
-   Si añadís/borráis productos, la card "PRÓXIMAMENTE" se gestiona sola:
-   - 6 o más productos → no se muestra.
-   - menos de 6 → se rellenan los huecos de la última fila.
-   ------------------------------------------------------------ */
+'use strict';
+
+/* --------------------------------------------------------------------------
+   1. PRODUCTOS — edita aquí.
+   name: nombre visible · url: a dónde lleva la card · logo: ruta del logo
+   El orden del arreglo es el orden de las cards.
+   Con menos de 6 productos, los huecos se rellenan con "Próximamente";
+   con 6 o más, "Próximamente" desaparece solo.
+   -------------------------------------------------------------------------- */
 const PRODUCTS = [
-  { name: 'Spark', logo: 'assets/logos/spark.svg', url: 'https://spark.intragravity.cyou' },
-  { name: 'Prisma', logo: 'assets/logos/prisma.svg', url: 'https://prisma.intragravity.cyou' },
-  { name: 'Padel Operator', logo: 'assets/logos/padel-operator.svg', url: 'https://padeloperator.intragravity.cyou' },
-  { name: 'VisitRush', logo: 'assets/logos/visitrush.svg', url: 'https://visitrush.intragravity.cyou' },
-  { name: 'Shotery', logo: 'assets/logos/shotery.svg', url: 'https://shotery.com' },
+  { name: 'Spark',          url: 'https://spark.intragravity.cyou',         logo: 'assets/logos/spark.svg' },
+  { name: 'Prisma',         url: 'https://prisma.intragravity.cyou',        logo: 'assets/logos/prisma.svg' },
+  { name: 'Padel Operator', url: 'https://padeloperator.intragravity.cyou', logo: 'assets/logos/padel-operator.svg' },
+  { name: 'VisitRush',      url: 'https://visitrush.intragravity.cyou',     logo: 'assets/logos/visitrush.svg' },
+  { name: 'Shotery',        url: 'https://shotery.com',                     logo: 'assets/logos/shotery.svg' },
 ];
 
-const TOTAL_SLOTS = 6;          // slots de la cuadrícula (3 columnas × 2 filas)
-const COLUMNS_DESKTOP = 3;      // para rellenar la última fila
-const COMING_SOON_NAME = 'PRÓXIMAMENTE';
+const MIN_SLOTS = 6;          // 3 × 2 en desktop
+const CARDS_DELAY = 420;      // ms tras la carga en que empiezan a entrar las cards
+const CARDS_STAGGER = 80;     // ms entre card y card
 
-const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const IS_MOBILE = window.matchMedia('(max-width: 600px)').matches;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-/* ------------------------------------------------------------
-   Utilidades
-   ------------------------------------------------------------ */
-const rand = (min, max) => min + Math.random() * (max - min);
-const randInt = (min, max) => Math.floor(rand(min, max + 1));
+/* --------------------------------------------------------------------------
+   2. Render
+   -------------------------------------------------------------------------- */
 
-function initialOf(name) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
+function el(tag, className) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  return node;
 }
 
-/* ------------------------------------------------------------
-   Render de cards desde la configuración
-   ------------------------------------------------------------ */
-const grid = document.getElementById('grid');
+function productCard({ name, url, logo }) {
+  const card = el('a', 'card');
+  card.href = url;
 
-function comingSoonCount() {
-  const len = PRODUCTS.length;
-  if (len >= TOTAL_SLOTS) return 0;
-  const occupied = len % COLUMNS_DESKTOP;
-  return occupied === 0 ? 0 : COLUMNS_DESKTOP - occupied;
-}
+  const fx = el('span', 'card__fx');
+  fx.setAttribute('aria-hidden', 'true');
+  fx.append(el('span', 'card__wave'), el('span', 'card__wave card__wave--echo'));
 
-function createComingSoonCard() {
-  const card = document.createElement('li');
-  card.className = 'card card-coming-soon';
-  card.role = 'listitem';
-  card.ariaLabel = 'Próximamente';
+  const media = el('span', 'card__media');
+  const fallback = el('span', 'card__fallback');
+  fallback.textContent = name.trim().charAt(0).toUpperCase();
+  fallback.setAttribute('aria-hidden', 'true');
+  fallback.hidden = Boolean(logo);
 
-  const dot = document.createElement('span');
-  dot.className = 'coming-dot';
-  dot.setAttribute('aria-hidden', 'true');
+  if (logo) {
+    const img = new Image();
+    img.className = 'card__logo';
+    img.alt = `Logo de ${name}`;
+    img.width = 160;
+    img.height = 160;
+    img.decoding = 'async';
+    img.addEventListener('error', () => {
+      img.remove();
+      fallback.hidden = false;
+    }, { once: true });
+    img.src = logo;
+    media.append(img);
+  }
+  media.append(fallback);
 
-  const title = document.createElement('p');
-  title.className = 'coming-title';
-  title.textContent = COMING_SOON_NAME;
+  const label = el('span', 'card__name');
+  label.textContent = name;
 
-  card.appendChild(dot);
-  card.appendChild(title);
+  card.append(fx, media, label);
   return card;
 }
 
-function createCardElement(product) {
-  const card = document.createElement('li');
-  card.className = 'card';
-  card.role = 'listitem';
-  card.tabIndex = 0;
-  card.ariaLabel = product.name;
+function comingSoonCard() {
+  const card = el('div', 'card card--soon');
+  const dot = el('span', 'soon__dot');
+  dot.setAttribute('aria-hidden', 'true');
+  const label = el('span', 'soon__label');
+  label.textContent = 'Próximamente';
+  card.append(dot, label);
+  return card;
+}
 
-  const link = document.createElement('a');
-  link.className = 'card-link';
-  link.href = product.url;
-  link.target = '_self'; // misma pestaña
-  link.rel = 'noopener';
+function renderProducts(grid) {
+  const total = Math.max(PRODUCTS.length, MIN_SLOTS);
+  const items = [];
 
-  const wrap = document.createElement('div');
-  wrap.className = 'card-logo-wrap';
-
-  const img = document.createElement('img');
-  img.className = 'card-logo';
-  img.src = product.logo;
-  img.alt = `${product.name} — logo`;
-  img.width = 160;
-  img.height = 160;
-  img.loading = 'lazy';
-  img.decoding = 'async';
-
-  const fallback = document.createElement('div');
-  fallback.className = 'logo-fallback';
-  fallback.textContent = initialOf(product.name);
-  fallback.setAttribute('aria-hidden', 'true');
-
-  img.addEventListener('error', () => {
-    img.hidden = true;
-    fallback.hidden = false;
-  });
-
-  const title = document.createElement('p');
-  title.className = 'card-title';
-  title.textContent = product.name;
-
-  wrap.appendChild(img);
-  wrap.appendChild(fallback);
-  link.appendChild(wrap);
-  link.appendChild(title);
-  card.appendChild(link);
-
-  if (!REDUCED_MOTION) {
-    const glow = document.createElement('div');
-    glow.className = 'card-glow';
-    card.appendChild(glow);
-
-    const onMove = (ev) => {
-      const rect = card.getBoundingClientRect();
-      const x = ev.clientX - rect.left;
-      const y = ev.clientY - rect.top;
-      card.style.setProperty('--x', `${x}px`);
-      card.style.setProperty('--y', `${y}px`);
-      glow.style.left = `${x}px`;
-      glow.style.top = `${y}px`;
-    };
-
-    link.addEventListener('mousemove', onMove);
-
-    link.addEventListener('mouseenter', () => {
-      glow.style.opacity = '0.55';
-      const rect = card.getBoundingClientRect();
-      spawnWaves(card, { x: rect.width / 2, y: rect.height / 2 });
-    });
-
-    link.addEventListener('mouseleave', () => {
-      glow.style.opacity = '0';
-    });
+  for (let i = 0; i < total; i++) {
+    const item = el('li', 'grid__item reveal');
+    item.style.setProperty('--delay', `${CARDS_DELAY + i * CARDS_STAGGER}ms`);
+    item.append(i < PRODUCTS.length ? productCard(PRODUCTS[i]) : comingSoonCard());
+    items.push(item);
   }
 
-  /* Teclado: onda al centro al enfocar la card */
-  link.addEventListener('focusin', () => {
-    if (!REDUCED_MOTION) {
-      const rect = card.getBoundingClientRect();
-      spawnWaves(card, { x: rect.width / 2, y: rect.height / 2 });
+  grid.replaceChildren(...items);
+}
+
+/* --------------------------------------------------------------------------
+   3. Ondas y brillo
+   Las coordenadas se pasan en el espacio local de la card (sin el scale del hover).
+   -------------------------------------------------------------------------- */
+
+function localPoint(card, clientX, clientY) {
+  const rect = card.getBoundingClientRect();
+  const k = card.offsetWidth / rect.width;
+  return { x: (clientX - rect.left) * k, y: (clientY - rect.top) * k };
+}
+
+function ripple(card, x, y) {
+  if (reducedMotion.matches) return;
+  const w = card.offsetWidth;
+  const h = card.offsetHeight;
+  const r = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+
+  card.style.setProperty('--x', `${x}px`);
+  card.style.setProperty('--y', `${y}px`);
+  card.style.setProperty('--r', `${Math.ceil(r)}px`);
+
+  // Reinicia la animación aunque siga en curso
+  card.classList.remove('is-waving');
+  void card.offsetWidth;
+  card.classList.add('is-waving');
+}
+
+function bindCardEffects(grid) {
+  const findCard = (target) => target instanceof Element && target.closest('.card:not(.card--soon)');
+
+  grid.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const card = findCard(e.target);
+    if (!card || card.contains(e.relatedTarget)) return; // solo al entrar
+    const p = localPoint(card, e.clientX, e.clientY);
+    card.style.setProperty('--mx', `${p.x}px`);
+    card.style.setProperty('--my', `${p.y}px`);
+    ripple(card, p.x, p.y);
+  });
+
+  // El brillo sigue al cursor; se actualiza como mucho una vez por frame
+  let pending = null;
+  grid.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    const card = findCard(e.target);
+    if (!card) return;
+    const first = pending === null;
+    pending = { card, x: e.clientX, y: e.clientY };
+    if (!first) return;
+    requestAnimationFrame(() => {
+      const p = localPoint(pending.card, pending.x, pending.y);
+      pending.card.style.setProperty('--mx', `${p.x}px`);
+      pending.card.style.setProperty('--my', `${p.y}px`);
+      pending = null;
+    });
+  });
+
+  // Teclado: la onda nace en el centro
+  grid.addEventListener('focusin', (e) => {
+    const card = findCard(e.target);
+    if (!card || !card.matches(':focus-visible')) return;
+    card.style.setProperty('--mx', '50%');
+    card.style.setProperty('--my', '50%');
+    ripple(card, card.offsetWidth / 2, card.offsetHeight / 2);
+  });
+
+  grid.addEventListener('animationend', (e) => {
+    if (e.target.classList.contains('card__wave--echo')) {
+      e.target.closest('.card').classList.remove('is-waving');
     }
   });
-
-  return card;
 }
 
-function renderGrid() {
-  grid.innerHTML = '';
-  const visible = PRODUCTS.slice(0, TOTAL_SLOTS);
-  const soon = comingSoonCount();
+/* --------------------------------------------------------------------------
+   4. Campo de estrellas
+   -------------------------------------------------------------------------- */
 
-  [...visible, ...Array(soon).fill(null)].forEach((product) => {
-    const el = product ? createCardElement(product) : createComingSoonCard();
-    grid.appendChild(el);
-  });
-}
-
-/* ------------------------------------------------------------
-   Ondas de onda gravitacional originadas en el cursor (o al centro)
-   ------------------------------------------------------------ */
-function spawnWaves(origin, { x, y }) {
-  const rect = origin.getBoundingClientRect();
-  // base de 4 px de ancho (wave-1); escala para cubrir la diagonal de la card
-  const cover = Math.hypot(rect.width, rect.height) / 4;
-
-  const waves = [
-    { cls: 'card-wave card-wave-1', opacity: 0.34, delay: 0 },
-    { cls: 'card-wave card-wave-2', opacity: 0.16, delay: 120 },
-  ];
-
-  waves.forEach(({ cls, opacity, delay }) => {
-    const wave = document.createElement('div');
-    wave.className = cls;
-    wave.style.left = `${x}px`;
-    wave.style.top = `${y}px`;
-    wave.style.opacity = String(opacity);
-    wave.style.transform = `translate(-50%, -50%) scale(0)`;
-    origin.appendChild(wave);
-
-    // arranca la animación en el siguiente frame
-    requestAnimationFrame(() => {
-      wave.style.transition = 'transform 700ms ease-out, opacity 700ms ease-out';
-      wave.style.transform = `translate(-50%, -50%) scale(${cover})`;
-      wave.style.opacity = '0';
-    });
-
-    setTimeout(() => wave.remove(), 900 + delay);
-  });
-}
-
-/* ------------------------------------------------------------
-   Entrada de la página: logo → título → cards con stagger de 80ms
-   ------------------------------------------------------------ */
-function playEntry() {
-  const logoImg = document.querySelector('.logo-link img');
-  const sectionTitle = document.getElementById('section-title');
-  const decorLine = document.querySelector('.decor-line');
-  const cards = Array.from(grid.querySelectorAll('.card'));
-
-  if (logoImg) logoImg.classList.add('is-visible');
-
-  setTimeout(() => {
-    if (decorLine) decorLine.classList.add('is-visible');
-    if (sectionTitle) sectionTitle.classList.add('is-visible');
-  }, 150);
-
-  cards.forEach((card, index) => {
-    setTimeout(() => {
-      card.classList.add('is-visible');
-    }, 300 + index * 80);
-  });
-}
-
-/* ------------------------------------------------------------
-   Año en el footer
-   ------------------------------------------------------------ */
-document.getElementById('year').textContent = new Date().getFullYear();
-
-/* ------------------------------------------------------------
-   Fondo animado: partículas, parallax sutil y estrella fugaz
-   ------------------------------------------------------------ */
-function initCanvas() {
-  const canvas = document.getElementById('bg');
+function starfield(canvas) {
   const ctx = canvas.getContext('2d');
+  if (!ctx) return;
 
-  let dpr = window.devicePixelRatio || 1;
-  let width = 0;
-  let height = 0;
-  let particles = [];
-  let mouse = { x: null, y: null };
-  let parallaxX = 0;
-  let parallaxY = 0;
-  let targetParallaxX = 0;
-  let targetParallaxY = 0;
-  let running = true;
-  let rafId = null;
+  const compact = window.matchMedia('(max-width: 640px), (pointer: coarse)');
+  const INK = '237, 235, 230';
+  const AMBER_TAIL = '240, 206, 156'; // tinte ámbar suave, nunca ámbar pleno
+  const PARALLAX = 12;                // px máximos de desplazamiento por el mouse
+  const DRIFT = { x: -0.92, y: 0.38 }; // dirección común del desplazamiento
 
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let w = 0;
+  let h = 0;
+  let dpr = 1;
+  let stars = [];
+  let raf = 0;
+  let last = 0;
+  let meteor = null;
+  let nextMeteorAt = 0;
+  const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
 
-  let shootingStar = null;
-  let nextStarTime = 0;
+  const rand = (min, max) => min + Math.random() * (max - min);
+
+  function targetCount() {
+    const density = Math.round((w * h) / 7000);
+    return compact.matches
+      ? Math.min(100, Math.max(60, Math.round(density * 0.6)))
+      : Math.min(250, Math.max(150, density));
+  }
+
+  function makeStar() {
+    const size = 0.5 + 1.3 * Math.pow(Math.random(), 2.2); // más estrellas pequeñas que grandes
+    const depth = (size - 0.5) / 1.3;                      // 0 = lejos, 1 = cerca
+    const twinkle = Math.random() < 0.28;
+    return {
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: size / 2,
+      depth,
+      alpha: 0.16 + Math.random() * 0.42 + depth * 0.32,
+      speed: 1.2 + depth * 5.5, // px/s: las grandes se mueven un poco más rápido
+      twinkle,
+      period: rand(3200, 9000),
+      phase: Math.random() * Math.PI * 2,
+    };
+  }
 
   function resize() {
-    const rect = canvas.getBoundingClientRect();
-    dpr = window.devicePixelRatio || 1;
-    width = rect.width;
-    height = rect.height;
-    canvas.width = Math.max(1, Math.floor(width * dpr));
-    canvas.height = Math.max(1, Math.floor(height * dpr));
+    const nw = canvas.clientWidth;
+    const nh = canvas.clientHeight;
+    if (!nw || !nh) return;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(nw * dpr);
+    canvas.height = Math.round(nh * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    initParticles();
-  }
 
-  function newParticle() {
-    const size = 0.5 + Math.random() * 1.3; // 0.5 a 1.8 px
-    const depth = size / 1.8; // más grande = más rápido y más parallax
-    return {
-      x: Math.random() * width,
-      y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.10 * depth,
-      vy: (Math.random() - 0.5) * 0.10 * depth,
-      size,
-      opacity: 0.25 + Math.random() * 0.65,
-      twinkle: Math.random() < 0.4,
-      twinkleSpeed: 0.0012 + Math.random() * 0.003,
-      twinkleOffset: Math.random() * Math.PI * 2,
-    };
-  }
-
-  function initParticles() {
-    const count = IS_MOBILE ? randInt(60, 100) : randInt(150, 250);
-    particles = Array.from({ length: count }, newParticle);
-  }
-
-  function spawnShootingStar() {
-    const margin = 40;
-    const edge = randInt(0, 3);
-    let sx, sy, ex, ey;
-    if (edge === 0) { sx = rand(0, width); sy = -margin; }
-    else if (edge === 1) { sx = width + margin; sy = rand(0, height); }
-    else if (edge === 2) { sx = rand(0, width); sy = height + margin; }
-    else { sx = -margin; sy = rand(0, height); }
-
-    ex = width - sx + rand(-180, 180);
-    ey = height - sy + rand(-180, 180);
-    ex = Math.max(-100, Math.min(width + 100, ex));
-    ey = Math.max(-100, Math.min(height + 100, ey));
-
-    const dx = ex - sx;
-    const dy = ey - sy;
-    const dist = Math.hypot(dx, dy);
-
-    shootingStar = {
-      x: sx,
-      y: sy,
-      dirX: dx / dist,
-      dirY: dy / dist,
-      dist,
-      start: performance.now(),
-      duration: rand(600, 900),
-      length: rand(140, 300),
-      amber: Math.random() < 0.25,
-    };
-    nextStarTime = performance.now() + rand(12000, 35000);
-  }
-
-  function drawShootingStar(now) {
-    if (!shootingStar) {
-      if (now >= nextStarTime) spawnShootingStar();
-      return;
-    }
-
-    const s = shootingStar;
-    const elapsed = now - s.start;
-    const t = Math.min(elapsed / s.duration, 1);
-    const x = s.x + s.dirX * s.dist * t;
-    const y = s.y + s.dirY * s.dist * t;
-
-    if (t >= 1) {
-      shootingStar = null;
-      return;
-    }
-
-    const base = s.amber ? 'rgba(232, 180, 106,' : 'rgba(237, 235, 230,';
-
-    // cabeza brillante
-    ctx.beginPath();
-    ctx.arc(x, y, 2.2, 0, Math.PI * 2);
-    ctx.fillStyle = base + '0.95)';
-    ctx.fill();
-
-    // estela que se desvanece
-    const gx = x - s.dirX * s.length;
-    const gy = y - s.dirY * s.length;
-    const grad = ctx.createLinearGradient(gx, gy, x, y);
-    grad.addColorStop(0, base + '0)');
-    grad.addColorStop(1, base + '0.5)');
-    ctx.beginPath();
-    ctx.moveTo(gx, gy);
-    ctx.lineTo(x, y);
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-  }
-
-  function loop(now) {
-    if (!running) {
-      rafId = requestAnimationFrame(loop);
-      return;
-    }
-
-    ctx.clearRect(0, 0, width, height);
-
-    // parallax muy sutil con el ratón (máximo ~12 px)
-    targetParallaxX = mouse.x != null ? (mouse.x / width - 0.5) * 12 : 0;
-    targetParallaxY = mouse.y != null ? (mouse.y / height - 0.5) * 12 : 0;
-    parallaxX += (targetParallaxX - parallaxX) * 0.08;
-    parallaxY += (targetParallaxY - parallaxY) * 0.08;
-
-    if (!reduced) {
-      for (const p of particles) {
-        p.x += p.vx;
-        p.y += p.vy;
-        if (p.x < 0) p.x += width;
-        if (p.x > width) p.x -= width;
-        if (p.y < 0) p.y += height;
-        if (p.y > height) p.y -= height;
-
-        if (p.twinkle) {
-          p.opacity =
-            0.3 +
-            0.55 *
-              (0.5 + 0.5 * Math.sin(now * p.twinkleSpeed + p.twinkleOffset));
-        }
+    // Conserva las estrellas existentes, reescaladas, en lugar de regenerarlas
+    if (w && h) {
+      for (const s of stars) {
+        s.x *= nw / w;
+        s.y *= nh / h;
       }
     }
+    w = nw;
+    h = nh;
 
-    ctx.save();
-    ctx.translate(parallaxX, parallaxY);
+    const count = targetCount();
+    while (stars.length < count) stars.push(makeStar());
+    stars.length = count;
 
-    for (const p of particles) {
+    if (!raf) draw(performance.now(), true);
+  }
+
+  function scheduleMeteor(now) {
+    nextMeteorAt = now + rand(12000, 35000);
+  }
+
+  function spawnMeteor(now) {
+    const fromLeft = Math.random() < 0.5;
+    const angle = rand(0.3, 0.62); // 17°–35° de inclinación
+    meteor = {
+      x: fromLeft ? rand(0.05, 0.5) * w : rand(0.5, 0.95) * w,
+      y: rand(0.04, 0.42) * h,
+      dx: Math.cos(angle) * (fromLeft ? 1 : -1),
+      dy: Math.sin(angle),
+      travel: Math.min(Math.max(w * 0.32, 240), 620),
+      tail: rand(90, 170),
+      start: now,
+      duration: rand(600, 900),
+      tint: Math.random() < 0.2 ? AMBER_TAIL : INK,
+    };
+  }
+
+  function drawMeteor(now) {
+    const m = meteor;
+    const p = (now - m.start) / m.duration;
+    if (p >= 1) {
+      meteor = null;
+      scheduleMeteor(now);
+      return;
+    }
+    const eased = 1 - Math.pow(1 - p, 1.6);
+    const fade = Math.pow(Math.sin(Math.PI * p), 0.7);
+    const hx = m.x + m.dx * m.travel * eased;
+    const hy = m.y + m.dy * m.travel * eased;
+    const len = m.tail * Math.min(1, p * 2.5);
+    const tx = hx - m.dx * len;
+    const ty = hy - m.dy * len;
+
+    const trail = ctx.createLinearGradient(tx, ty, hx, hy);
+    trail.addColorStop(0, `rgba(${m.tint}, 0)`);
+    trail.addColorStop(1, `rgba(${m.tint}, ${0.7 * fade})`);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = trail;
+    ctx.lineWidth = 1;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(hx, hy);
+    ctx.stroke();
+
+    const glow = ctx.createRadialGradient(hx, hy, 0, hx, hy, 7);
+    glow.addColorStop(0, `rgba(${INK}, ${0.45 * fade})`);
+    glow.addColorStop(1, `rgba(${INK}, 0)`);
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(hx, hy, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = `rgba(${INK}, ${fade})`;
+    ctx.beginPath();
+    ctx.arc(hx, hy, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function draw(now, still) {
+    const dt = still ? 0 : Math.min(now - last, 50) / 1000;
+    last = now;
+
+    // Suavizado del parallax del mouse
+    const ease = 1 - Math.exp(-dt * 2.5);
+    pointer.x += (pointer.tx - pointer.x) * ease;
+    pointer.y += (pointer.ty - pointer.y) * ease;
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = `rgb(${INK})`;
+
+    const m = PARALLAX + 4;
+    for (const s of stars) {
+      if (dt) {
+        s.x += DRIFT.x * s.speed * dt;
+        s.y += DRIFT.y * s.speed * dt;
+        if (s.x < -m) s.x += w + 2 * m;
+        else if (s.x > w + m) s.x -= w + 2 * m;
+        if (s.y < -m) s.y += h + 2 * m;
+        else if (s.y > h + m) s.y -= h + 2 * m;
+      }
+
+      let a = s.alpha;
+      if (s.twinkle && !still) {
+        a *= 0.55 + 0.45 * Math.sin((now / s.period) * Math.PI * 2 + s.phase);
+      }
+
+      const k = PARALLAX * (0.25 + 0.75 * s.depth);
+      ctx.globalAlpha = Math.max(0, Math.min(1, a));
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(237, 235, 230, ${p.opacity})`;
+      ctx.arc(s.x + pointer.x * k, s.y + pointer.y * k, s.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    if (!reduced) {
-      drawShootingStar(now);
+    if (!still) {
+      if (meteor) drawMeteor(now);
+      else if (now >= nextMeteorAt) spawnMeteor(now);
     }
-
-    ctx.restore();
-
-    rafId = requestAnimationFrame(loop);
+    ctx.globalAlpha = 1;
   }
 
-  function pause() {
-    running = false;
-    cancelAnimationFrame(rafId);
+  function frame(now) {
+    draw(now, false);
+    raf = requestAnimationFrame(frame);
   }
 
-  function resume() {
-    running = true;
-    rafId = requestAnimationFrame(loop);
+  function start() {
+    if (raf || reducedMotion.matches || document.hidden) return;
+    last = performance.now();
+    if (!nextMeteorAt || nextMeteorAt < last) scheduleMeteor(last);
+    raf = requestAnimationFrame(frame);
   }
 
-  window.addEventListener('resize', resize);
-  window.addEventListener('mousemove', (ev) => {
-    mouse.x = ev.clientX;
-    mouse.y = ev.clientY;
-  });
+  function stop() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+  }
+
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    pointer.tx = -(e.clientX / w - 0.5) * 2;
+    pointer.ty = -(e.clientY / h - 0.5) * 2;
+  }, { passive: true });
+
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) pause();
-    else resume();
+    if (document.hidden) {
+      stop();
+    } else {
+      meteor = null;
+      nextMeteorAt = 0;
+      start();
+    }
   });
 
+  reducedMotion.addEventListener('change', () => {
+    stop();
+    meteor = null;
+    draw(performance.now(), true);
+    start();
+  });
+
+  new ResizeObserver(resize).observe(canvas);
   resize();
-  rafId = requestAnimationFrame(loop);
+  start();
 }
 
-/* ------------------------------------------------------------
-   Inicialización
-   ------------------------------------------------------------ */
-document.addEventListener('DOMContentLoaded', async () => {
-  await document.fonts.ready; // evita desplazamiento de texto (CLS)
-  renderGrid();
-  playEntry();
-  initCanvas();
-});
+/* --------------------------------------------------------------------------
+   Inicio
+   -------------------------------------------------------------------------- */
+
+const grid = document.getElementById('product-grid');
+renderProducts(grid);
+bindCardEffects(grid);
+document.getElementById('year').textContent = String(new Date().getFullYear());
+
+// El fondo arranca cuando la página ya cargó, para no competir con el contenido
+const startStarfield = () => starfield(document.getElementById('starfield'));
+if (document.readyState === 'complete') startStarfield();
+else window.addEventListener('load', startStarfield, { once: true });

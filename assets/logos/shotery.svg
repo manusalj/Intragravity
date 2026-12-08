@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-labelledby="shoteryTitle">
-  <title id="shoteryTitle">Shotery — logo (placeholder)</title>
-  <circle cx="100" cy="100" r="88" fill="none" stroke="#EDEBE6" stroke-width="6" opacity="0.5"/>
-  <text x="100" y="114" text-anchor="middle" font-family="Inter, sans-serif" font-weight="600" font-size="60" fill="#EDEBE6" letter-spacing="0.02em">S</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none" stroke="#EDEBE6" stroke-width="1.5" stroke-linecap="round">
+  <title>Shotery (logo provisional)</title>
+  <circle cx="60" cy="60" r="38"/>
+  <path d="M25.1 45H68.7M55.5 22.3 77.3 60M90.4 37.3 68.7 75M94.9 75H51.3M64.5 97.7 42.7 60M29.6 82.7 51.3 45" stroke-opacity=".55"/>
 </svg>
