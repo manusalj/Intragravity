@@ -1,20 +1,36 @@
 #!/usr/bin/env bash
-# Publica la landing en el VPS (Caddy la sirve directo desde esta carpeta).
+# Publica la landing y la API de edición en el VPS.
 # Uso: ./deploy.sh
 set -euo pipefail
 
 HOST="${DEPLOY_HOST:-admin@217.77.13.71}"
 KEY="${DEPLOY_KEY:-$HOME/.ssh/zeus_vps}"
-DEST="/var/www/intragravity/html/"
+WEB="/var/www/intragravity/html"
+API_DIR="/opt/intragravity"
 SITE="https://intragravity.cyou"
+SSH=(ssh -i "$KEY" "$HOST")
 
 cd "$(dirname "$0")"
 
-rsync -az --delete \
-  -e "ssh -i $KEY" \
-  --exclude '.git*' --exclude '.DS_Store' --exclude '_preview' \
-  --exclude 'README.md' --exclude 'deploy.sh' \
-  ./ "$HOST:$DEST"
+# 1. Sitio. data/ queda excluido: ahí viven las ediciones hechas con el lápiz y nunca se borra.
+rsync -az --delete -e "ssh -i $KEY" \
+  --exclude '.git*' --exclude '.DS_Store' --exclude '_preview' --exclude '__pycache__' \
+  --exclude 'README.md' --exclude 'deploy.sh' --exclude 'api' --exclude 'data' \
+  ./ "$HOST:$WEB/"
+
+# 2. API
+rsync -az -e "ssh -i $KEY" --exclude '__pycache__' api/ "$HOST:$API_DIR/"
+
+# 3. Primera vez: data/products.json se crea con los productos de main.js
+seed=$(node -e '
+  const src = require("fs").readFileSync("main.js", "utf8");
+  const list = src.match(/const PRODUCTS = (\[[\s\S]*?\n\]);/)[1];
+  process.stdout.write(JSON.stringify(eval(list), null, 2));
+')
+printf '%s\n' "$seed" | "${SSH[@]}" "mkdir -p $WEB/data/uploads && { [ -s $WEB/data/products.json ] || cat > $WEB/data/products.json; }"
+
+# 4. Arranca o reinicia la API
+"${SSH[@]}" "cd $API_DIR && sudo docker compose up -d --quiet-pull >/dev/null 2>&1 && sudo docker compose restart api >/dev/null 2>&1"
 
 status=$(curl -s -o /dev/null -w '%{http_code}' "$SITE/")
 echo "Publicado en $SITE (HTTP $status)"

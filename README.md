@@ -1,45 +1,42 @@
 # Intragravity · Software Factory
 
-Landing estática de [intragravity.cyou](https://intragravity.cyou). HTML, CSS y JavaScript puros, sin dependencias ni build: funciona abriendo `index.html`.
+Landing de [intragravity.cyou](https://intragravity.cyou). HTML, CSS y JavaScript puros, sin dependencias ni build. Abriendo `index.html` directo también funciona (con los productos por defecto y sin edición).
 
 ```
-index.html               Estructura, metadatos y el logo incrustado
+index.html               Estructura, metadatos, logo incrustado y el editor
 styles.css               Estilos
-main.js                  Productos (PRODUCTS), cards, efectos y campo de estrellas
+main.js                  Productos por defecto (PRODUCTS), cards, editor, hero y estrellas
 favicon.svg              Anillo del logo (se adapta a pestañas claras y oscuras)
 og-image.png             Imagen para compartir (1200×630)
 apple-touch-icon.png     Ícono de iOS (180×180)
 assets/brand/            Logo de Intragravity en vector (completo y solo el anillo)
-assets/logos/            Logos de los productos
-deploy.sh                Publica en el servidor
+assets/covers/           Imágenes por defecto de las cards
+api/server.py            API mínima de edición (Python, solo librería estándar)
+api/compose.yml          Contenedor de la API en el VPS
+deploy.sh                Publica sitio y API
 ```
 
-## Editar productos
+## Editar una card desde el sitio
 
-Todo está en el arreglo `PRODUCTS`, al inicio de `main.js`:
+Pasa el mouse sobre la card y haz clic en el lápiz. Puedes cambiar la imagen (clic o arrastrar), el nombre y la URL. Al guardar, el cambio queda en el servidor y lo ven todos.
 
-```js
-{ name: 'Spark', url: 'https://spark.intragravity.cyou', logo: 'assets/logos/spark.svg' },
-```
+- La imagen se redimensiona en el navegador (máx. 1600 px) y se guarda en WebP.
+- Cubre el 82 % superior de la card con recorte automático. Lo ideal es una proporción cercana a 1.6:1, por ejemplo 1600×984.
+- **El lápiz no pide contraseña.** Cualquiera que entre puede editar. Para quitarlo, borra la función `editButton` de `main.js` y el bloque `handle /api/*` del Caddyfile.
 
-- **name**: nombre que se muestra debajo del logo.
-- **url**: a dónde lleva la card (misma pestaña).
-- **logo**: ruta del logo. Si falla o lo dejas vacío, se muestra la inicial en un círculo.
+## De dónde salen los productos
 
-El orden del arreglo es el orden de las cards. Con menos de 6 productos, los huecos se rellenan con "Próximamente". Con 6 o más, esa card desaparece sola.
+1. `data/products.json` en el servidor: es lo que guarda el lápiz y **manda sobre todo lo demás**.
+2. `PRODUCTS` en `main.js`: se usa si no existe ese archivo (por ejemplo, en local) y sirve como semilla la primera vez que se publica.
 
-## Reemplazar un logo
+Si cambias `PRODUCTS` en el código cuando ya hay ediciones en el servidor, el sitio seguirá mostrando las ediciones. Para volver a lo del código, borra `/var/www/intragravity/html/data/products.json` y ejecuta `./deploy.sh`.
 
-Sobrescribe el archivo en `assets/logos/` con el mismo nombre, o pon uno nuevo y cambia `logo` en `PRODUCTS`.
+Con menos de 6 productos, los huecos se rellenan con "Próximamente". Con 6 o más, esa card desaparece y la cuadrícula se reacomoda para seguir cabiendo en pantalla.
 
-- Mejor en SVG. También sirven PNG o WebP con fondo transparente.
-- Cualquier proporción funciona (cuadrado u horizontal): se ajusta solo a la caja.
-- El fondo es casi negro, así que usa trazos claros (`#EDEBE6`).
-
-## Probar en local
+## Probar en local (con edición)
 
 ```sh
-python3 -m http.server 8000   # y abre http://localhost:8000
+python3 api/server.py   # http://localhost:8000, guarda en ./data (ignorado por git)
 ```
 
 ## Publicar
@@ -48,4 +45,6 @@ python3 -m http.server 8000   # y abre http://localhost:8000
 ./deploy.sh
 ```
 
-Sube los archivos por `rsync` a `/var/www/intragravity/html` en el VPS. Caddy (`/opt/zeus`) sirve esa carpeta con HTTPS automático y los cambios se ven al instante. El caché del navegador para CSS, JS e imágenes es de 1 hora.
+- Sube el sitio por `rsync` a `/var/www/intragravity/html` sin tocar `data/`, donde viven las ediciones.
+- Sube la API a `/opt/intragravity` y la reinicia.
+- Caddy (`/opt/zeus/Caddyfile`) sirve el sitio con HTTPS y manda `/api/*` al contenedor `intragravity-api`.

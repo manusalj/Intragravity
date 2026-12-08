@@ -1,0 +1,22 @@
+# API de edición de la landing. Se conecta a la red de Caddy (zeus_default),
+# que le pasa las peticiones de https://intragravity.cyou/api/*.
+services:
+  api:
+    image: python:3.13-alpine
+    container_name: intragravity-api
+    restart: unless-stopped
+    mem_limit: 64m
+    user: "1000:1001" # admin: los archivos quedan con el mismo dueño que el resto del sitio
+    command: ["python", "-u", "/app/server.py"]
+    environment:
+      DATA_DIR: /data
+      PORT: "8080"
+    volumes:
+      - ./server.py:/app/server.py:ro
+      - /var/www/intragravity/html/data:/data
+    networks: [zeus]
+
+networks:
+  zeus:
+    external: true
+    name: zeus_default

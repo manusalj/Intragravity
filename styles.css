@@ -14,13 +14,14 @@
   --line-hover: rgb(var(--ink-rgb) / 0.3);
   --surface: rgb(var(--ink-rgb) / 0.03);
 
+  --font-hero: "Unbounded", "Lexend Exa", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Lexend Exa", ui-sans-serif, system-ui, sans-serif;
   --font-text: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --radius: 16px;
   --container: 1100px;
-  --gutter: clamp(20px, 4vw, 32px);
+  --gutter: clamp(16px, 4vw, 32px);
 }
 
 *,
@@ -70,6 +71,15 @@ svg {
   color: var(--ink);
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* --- Fondo animado ------------------------------------------------------ */
 
 .starfield {
@@ -90,97 +100,126 @@ svg {
 .site-header {
   display: flex;
   justify-content: center;
-  padding: clamp(56px, 11vh, 112px) var(--gutter) 0;
+  padding: clamp(14px, 3.2dvh, 36px) var(--gutter) 0;
 }
 
 .brand {
-  margin: 0;
   line-height: 0;
   --dur: 1400ms;
 }
 
 .brand__logo {
-  width: clamp(148px, 15vw, 196px);
+  width: clamp(76px, 8.5vw, 112px);
   height: auto;
   color: var(--ink);
 }
 
-/* --- Sección de productos ----------------------------------------------- */
+/* --- Hero + cuadrícula: ocupan el alto restante de la pantalla ----------- */
 
-.products {
-  container-type: inline-size;
-  width: 100%;
-  max-width: calc(var(--container) + 2 * var(--gutter));
-  margin: 0 auto;
-  padding: clamp(56px, 9vh, 96px) var(--gutter) 0;
-}
-
-.products__head {
+.stage {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 22px;
-  margin-bottom: clamp(36px, 6vh, 56px);
+  width: 100%;
+  padding: 0 var(--gutter);
 }
 
-.rule {
-  display: block;
-  width: 40px;
-  height: 1px;
-  background: var(--accent);
-  animation: rule-in 1100ms var(--ease) 380ms both;
-}
-
-.products__title {
-  --tracking: 0.5em;
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(0.95rem, 0.8rem + 0.5vw, 1.2rem);
-  font-weight: 300;
-  line-height: 1.6;
-  letter-spacing: var(--tracking);
-  padding-inline-start: var(--tracking); /* compensa el tracking final para centrar */
+.hero {
+  margin: clamp(14px, 3.4dvh, 40px) 0 clamp(16px, 3.6dvh, 40px);
+  font-family: var(--font-hero);
+  font-size: clamp(1.25rem, min(5.4vw, 8dvh), 4.4rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
   text-align: center;
   text-transform: uppercase;
-  --delay: 220ms;
+  --delay: 200ms;
 }
 
-/* --- Cuadrícula --------------------------------------------------------- */
+.hero__word {
+  display: inline-block;
+  white-space: nowrap;
+}
 
+/* Cada letra puede voltearse por separado */
+.hero__char {
+  display: inline-block;
+  transform-origin: 50% 54%;
+  backface-visibility: visible;
+}
+
+/* El área de la cuadrícula es un contenedor de tamaño: la cuadrícula se ajusta a su alto */
+.stage__grid {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  display: grid;
+  place-items: start center; /* pegada al hero; el espacio sobrante queda abajo */
+}
+
+@media (max-width: 640px) {
+  .hero {
+    font-size: clamp(1.25rem, min(8.6vw, 6.4dvh), 2.6rem);
+    line-height: 1.12;
+  }
+}
+
+/* Ancho que permite que todas las filas de cards 4:3 quepan en el alto disponible.
+   3 columnas: W = 4·(alto − (filas−1)·gap) / filas + 2·gap */
 .grid {
-  --gap: clamp(16px, 2vw, 24px);
+  --gap: clamp(10px, 1.6vw, 22px);
+  --rows: 2;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--gap);
+  width: min(100cqi, var(--container), calc(4 * (100cqb - (var(--rows) - 1) * var(--gap)) / var(--rows) + 2 * var(--gap)));
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Mientras JS pinta las cards se reserva el alto de 6 cards 4:3, para que el footer no salte */
-.grid:empty { min-height: 50cqi; }
+.grid { --rows: var(--rows-3, 2); }
 
-@media (max-width: 960px) {
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .grid:empty { min-height: calc(112.5cqi + 0.875 * var(--gap)); }
+/* Espacio más alto que 4:3 (móvil, tablet vertical): 2 columnas dan cards más grandes.
+   W = (8/3)·(alto − (filas−1)·gap) / filas + gap */
+@container (max-aspect-ratio: 4 / 3) {
+  .grid {
+    --rows: var(--rows-2, 3);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(100cqi, var(--container), calc(8 / 3 * (100cqb - (var(--rows) - 1) * var(--gap)) / var(--rows) + var(--gap)));
+  }
 }
 
-@media (max-width: 600px) {
-  .grid { grid-template-columns: minmax(0, 1fr); }
-  .grid:empty { min-height: calc(450cqi + 5 * var(--gap)); }
+/* Pantallas muy bajas (móvil horizontal): se permite el scroll en lugar de encoger todo */
+@media (max-height: 520px) {
+  .stage__grid {
+    flex: none;
+    container-type: inline-size;
+    padding-bottom: 8px;
+  }
+
+  .grid {
+    width: min(100cqi, var(--container));
+  }
 }
 
 /* --- Card --------------------------------------------------------------- */
+
+.grid__item {
+  position: relative;
+  transition: scale 300ms var(--ease);
+}
 
 .card {
   position: relative;
   isolation: isolate;
   container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  display: block;
   aspect-ratio: 4 / 3;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
@@ -188,20 +227,71 @@ svg {
   text-decoration: none;
   outline: none;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    scale 300ms var(--ease),
-    border-color 300ms var(--ease),
-    outline-color 300ms var(--ease);
+  transition: border-color 300ms var(--ease), outline-color 300ms var(--ease);
 }
 
-/* Capa de efectos: brillo que sigue al cursor + ondas. Recortada al radio de la card. */
+/* Imagen: cubre el 82 % superior */
+.card__media {
+  position: absolute;
+  inset: 0 0 18% 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: rgb(var(--ink-rgb) / 0.02);
+}
+
+.card__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale 700ms var(--ease);
+}
+
+/* Si la imagen no carga: inicial dentro de un círculo */
+.card__fallback {
+  display: grid;
+  place-items: center;
+  width: 22cqw;
+  aspect-ratio: 1;
+  border: 1px solid var(--line-hover);
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: 8cqw;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.card__fallback[hidden] {
+  display: none;
+}
+
+/* Franja inferior (18 %): transparente, con el nombre */
+.card__name {
+  --tracking: 0.26em;
+  position: absolute;
+  inset: 82% 0 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline-start: var(--tracking); /* compensa el tracking final para centrar */
+  border-top: 1px solid rgb(var(--ink-rgb) / 0.08);
+  font-family: var(--font-display);
+  font-size: clamp(0.56rem, 3.1cqw, 0.8rem);
+  font-weight: 300;
+  letter-spacing: var(--tracking);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Capa de efectos por encima de la imagen: brillo que sigue al cursor + ondas */
 .card__fx {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 2;
   overflow: hidden;
   border-radius: calc(var(--radius) - 1px);
-  clip-path: inset(0 round calc(var(--radius) - 1px));
   pointer-events: none;
 }
 
@@ -211,7 +301,7 @@ svg {
   inset: 0;
   background: radial-gradient(
     280px circle at var(--mx, 50%) var(--my, 50%),
-    rgb(var(--ink-rgb) / 0.055),
+    rgb(var(--ink-rgb) / 0.07),
     transparent 65%
   );
   opacity: 0;
@@ -228,15 +318,15 @@ svg {
   translate: -50% -50%;
   scale: 0;
   opacity: 0;
-  border: 1px solid rgb(var(--ink-rgb) / 0.24);
+  border: 1px solid rgb(var(--ink-rgb) / 0.3);
   border-radius: 50%;
   box-shadow:
-    0 0 24px rgb(var(--ink-rgb) / 0.04),
-    inset 0 0 24px rgb(var(--ink-rgb) / 0.035);
+    0 0 24px rgb(var(--ink-rgb) / 0.05),
+    inset 0 0 24px rgb(var(--ink-rgb) / 0.04);
 }
 
 .card__wave--echo {
-  border-color: rgb(var(--ink-rgb) / 0.12);
+  border-color: rgb(var(--ink-rgb) / 0.14);
   box-shadow: none;
 }
 
@@ -248,72 +338,30 @@ svg {
   animation-delay: 120ms;
 }
 
-/* Caja fija para el logo: cualquier proporción (cuadrado u horizontal) cabe sin desbordar */
-.card__media {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 50cqw;
-  height: 32cqw;
-  transition: translate 300ms var(--ease);
-}
-
-.card__logo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-/* Si el logo no carga: inicial dentro de un círculo */
-.card__fallback {
-  display: grid;
-  place-items: center;
-  width: 24cqw;
-  aspect-ratio: 1;
-  border: 1px solid var(--line-hover);
-  border-radius: 50%;
-  font-family: var(--font-display);
-  font-size: 9cqw;
-  font-weight: 300;
-  line-height: 1;
-}
-
-.card__fallback[hidden] {
-  display: none;
-}
-
-.card__name {
-  --tracking: 0.28em;
-  margin-top: 6cqw;
-  font-family: var(--font-display);
-  font-size: 0.78rem;
-  font-weight: 300;
-  letter-spacing: var(--tracking);
-  padding-inline-start: var(--tracking);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
 /* Hover (solo con puntero real) y foco de teclado: mismo lenguaje visual */
 @media (hover: hover) and (pointer: fine) {
-  .card:not(.card--soon):hover {
+  .grid__item.is-product:hover {
     scale: 1.04;
+  }
+
+  .grid__item.is-product:hover .card {
     border-color: var(--line-hover);
   }
 
-  .card:not(.card--soon):hover .card__fx::before {
+  .grid__item.is-product:hover .card__fx::before {
     opacity: 1;
   }
 
-  .card:not(.card--soon):hover .card__media {
-    translate: 0 -2px;
+  .grid__item.is-product:hover .card__img {
+    scale: 1.03;
   }
 }
 
-.card:focus-visible {
+.grid__item:has(.card:focus-visible) {
   scale: 1.04;
+}
+
+.card:focus-visible {
   border-color: var(--line-hover);
   outline: 1px solid rgb(var(--ink-rgb) / 0.6);
   outline-offset: 5px;
@@ -323,14 +371,74 @@ svg {
   opacity: 1;
 }
 
-.card:focus-visible .card__media {
-  translate: 0 -2px;
+/* --- Lápiz de edición --------------------------------------------------- */
+
+.card__edit {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgb(var(--ink-rgb) / 0.22);
+  border-radius: 50%;
+  background: rgb(10 10 12 / 0.62);
+  color: var(--ink);
+  cursor: pointer;
+  opacity: 0;
+  translate: 0 -4px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition:
+    opacity 250ms var(--ease),
+    translate 250ms var(--ease),
+    border-color 250ms var(--ease),
+    background-color 250ms var(--ease);
+}
+
+.card__edit svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.grid__item:hover .card__edit,
+.grid__item:focus-within .card__edit {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.card__edit:hover {
+  border-color: rgb(var(--ink-rgb) / 0.5);
+  background: rgb(10 10 12 / 0.82);
+}
+
+.card__edit:focus-visible {
+  outline: 1px solid rgb(var(--ink-rgb) / 0.7);
+  outline-offset: 3px;
+}
+
+/* Sin hover (pantallas táctiles): el lápiz queda visible */
+@media (hover: none) {
+  .card__edit {
+    opacity: 0.85;
+    translate: 0 0;
+  }
 }
 
 /* --- Card "Próximamente" ------------------------------------------------ */
 
 .card--soon {
-  flex-direction: row;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   gap: 14px;
   border-style: dashed;
   border-color: rgb(var(--ink-rgb) / 0.16);
@@ -341,6 +449,7 @@ svg {
 
 .soon__dot {
   position: relative;
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -361,18 +470,34 @@ svg {
   --tracking: 0.42em;
   color: var(--muted);
   font-family: var(--font-display);
-  font-size: 0.72rem;
+  font-size: clamp(0.56rem, 3cqw, 0.72rem);
   font-weight: 300;
   letter-spacing: var(--tracking);
   padding-inline-start: var(--tracking);
   text-transform: uppercase;
 }
 
+/* Cards pequeñas (móvil): menos tracking para que los textos no se desborden */
+@container (max-width: 230px) {
+  .card__name {
+    --tracking: 0.14em;
+    font-size: 0.56rem;
+  }
+
+  .card--soon {
+    gap: 8px;
+  }
+
+  .soon__label {
+    --tracking: 0.2em;
+    font-size: 0.56rem;
+  }
+}
+
 /* --- Footer ------------------------------------------------------------- */
 
 .site-footer {
-  margin-top: auto;
-  padding: clamp(56px, 10vh, 96px) var(--gutter) 40px;
+  padding: clamp(10px, 2.4dvh, 24px) var(--gutter);
   color: var(--muted);
   font-size: 0.75rem;
   letter-spacing: 0.06em;
@@ -383,7 +508,221 @@ svg {
   margin: 0;
 }
 
-/* --- Entrada de la página ----------------------------------------------- */
+/* --- Editor ------------------------------------------------------------- */
+
+.editor {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #111114;
+  color: var(--ink);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.55);
+}
+
+.editor::backdrop {
+  background: rgb(5 5 6 / 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.editor[open] {
+  animation: editor-in 320ms var(--ease);
+}
+
+.editor__form {
+  display: grid;
+  gap: 18px;
+  padding: 24px;
+}
+
+.editor__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.editor__title {
+  --tracking: 0.3em;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 300;
+  letter-spacing: var(--tracking);
+  text-transform: uppercase;
+}
+
+.editor__close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 200ms, background-color 200ms;
+}
+
+.editor__close:hover {
+  background: rgb(var(--ink-rgb) / 0.06);
+  color: var(--ink);
+}
+
+.editor__close svg,
+.editor__pick svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.editor__drop {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 2.46;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgb(var(--ink-rgb) / 0.03);
+  transition: border-color 200ms;
+}
+
+.editor__drop.is-dragging {
+  border-color: var(--accent);
+}
+
+.editor__preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.editor__preview:not([src]),
+.editor__preview[src=""] {
+  display: none;
+}
+
+.editor__pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid rgb(var(--ink-rgb) / 0.25);
+  border-radius: 999px;
+  background: rgb(10 10 12 / 0.7);
+  font-size: 0.8rem;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: border-color 200ms;
+}
+
+.editor__pick:hover,
+.editor__pick:focus-within {
+  border-color: rgb(var(--ink-rgb) / 0.6);
+}
+
+.editor__hint {
+  margin: -8px 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field__label {
+  color: var(--muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+
+.field__input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgb(var(--ink-rgb) / 0.03);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  transition: border-color 200ms;
+}
+
+.field__input:focus {
+  border-color: rgb(var(--ink-rgb) / 0.45);
+  outline: none;
+}
+
+.editor__status {
+  min-height: 1.2em;
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.editor__status.is-error {
+  color: #F0A090;
+}
+
+.editor__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.btn {
+  padding: 10px 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 200ms, border-color 200ms, opacity 200ms;
+}
+
+.btn--ghost:hover {
+  border-color: var(--line-hover);
+}
+
+.btn--primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.btn--primary:hover {
+  background: #fff;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.btn:focus-visible,
+.editor__close:focus-visible {
+  outline: 1px solid rgb(var(--ink-rgb) / 0.7);
+  outline-offset: 3px;
+}
+
+/* --- Animaciones -------------------------------------------------------- */
 
 .reveal {
   animation: reveal var(--dur, 1000ms) var(--ease) var(--delay, 0ms) both;
@@ -393,7 +732,7 @@ svg {
   animation-name: fade-in;
 }
 
-/* Arrancan en 0.001 y no en 0: así el navegador sí pinta el contenido desde el primer
+/* Arrancan en 0.001 y no en 0: así el navegador pinta el contenido desde el primer
    frame y lo cuenta para el LCP. A la vista es idéntico. */
 @keyframes reveal {
   from { opacity: 0.001; translate: 0 14px; }
@@ -403,8 +742,8 @@ svg {
   from { opacity: 0.001; }
 }
 
-@keyframes rule-in {
-  from { opacity: 0; scale: 0 1; }
+@keyframes editor-in {
+  from { opacity: 0; translate: 0 10px; }
 }
 
 @keyframes ripple {
@@ -419,22 +758,16 @@ svg {
 }
 
 @keyframes dot-ring {
-  0%       { scale: 0.4; opacity: 0.7; }
+  0%        { scale: 0.4; opacity: 0.7; }
   70%, 100% { scale: 1.9; opacity: 0; }
-}
-
-/* --- Ajustes móviles ---------------------------------------------------- */
-
-@media (max-width: 420px) {
-  .products__title { --tracking: 0.34em; }
 }
 
 /* --- Movimiento reducido ------------------------------------------------ */
 
 @media (prefers-reduced-motion: reduce) {
   .reveal,
-  .rule,
-  .starfield {
+  .starfield,
+  .editor[open] {
     animation: none;
   }
 
@@ -442,14 +775,13 @@ svg {
     display: none;
   }
 
-  .card:not(.card--soon):hover,
-  .card:focus-visible {
+  .grid__item.is-product:hover,
+  .grid__item:has(.card:focus-visible) {
     scale: none;
   }
 
-  .card:not(.card--soon):hover .card__media,
-  .card:focus-visible .card__media {
-    translate: none;
+  .grid__item.is-product:hover .card__img {
+    scale: none;
   }
 
   .soon__dot,

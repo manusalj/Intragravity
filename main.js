@@ -1,37 +1,43 @@
 /* ==========================================================================
    Intragravity · main.js
-   1. Productos (configuración editable)
+   1. Productos (configuración)
    2. Render de cards
    3. Efectos de hover / foco (ondas y brillo)
-   4. Campo de estrellas (canvas)
+   4. Editor (lápiz)
+   5. Hero: letras que se voltean
+   6. Campo de estrellas (canvas)
    ========================================================================== */
 
 'use strict';
 
 /* --------------------------------------------------------------------------
-   1. PRODUCTOS — edita aquí.
-   name: nombre visible · url: a dónde lleva la card · logo: ruta del logo
-   El orden del arreglo es el orden de las cards.
-   Con menos de 6 productos, los huecos se rellenan con "Próximamente";
-   con 6 o más, "Próximamente" desaparece solo.
+   1. PRODUCTOS por defecto.
+   id: identificador fijo (minúsculas, sin espacios) · name: nombre visible
+   url: a dónde lleva la card · image: imagen que cubre la card
+   Si en el servidor existe data/products.json (se crea al editar con el lápiz),
+   esa lista manda sobre esta.
+   Con menos de 6 productos, los huecos se rellenan con "Próximamente".
    -------------------------------------------------------------------------- */
 const PRODUCTS = [
-  { name: 'Spark',          url: 'https://spark.intragravity.cyou',         logo: 'assets/logos/spark.svg' },
-  { name: 'Prisma',         url: 'https://prisma.intragravity.cyou',        logo: 'assets/logos/prisma.svg' },
-  { name: 'Padel Operator', url: 'https://padeloperator.intragravity.cyou', logo: 'assets/logos/padel-operator.svg' },
-  { name: 'VisitRush',      url: 'https://visitrush.intragravity.cyou',     logo: 'assets/logos/visitrush.svg' },
-  { name: 'Shotery',        url: 'https://shotery.com',                     logo: 'assets/logos/shotery.svg' },
+  { id: 'spark',          name: 'Spark',          url: 'https://spark.intragravity.cyou',         image: 'assets/covers/spark.svg' },
+  { id: 'prisma',         name: 'Prisma',         url: 'https://prisma.intragravity.cyou',        image: 'assets/covers/prisma.svg' },
+  { id: 'padel-operator', name: 'Padel Operator', url: 'https://padeloperator.intragravity.cyou', image: 'assets/covers/padel-operator.svg' },
+  { id: 'visitrush',      name: 'VisitRush',      url: 'https://visitrush.intragravity.cyou',     image: 'assets/covers/visitrush.svg' },
+  { id: 'shotery',        name: 'Shotery',        url: 'https://shotery.com',                     image: 'assets/covers/shotery.svg' },
 ];
 
+const DATA_URL = 'data/products.json';
+const API = { products: 'api/products', images: 'api/images' };
+
 const MIN_SLOTS = 6;          // 3 × 2 en desktop
-const CARDS_DELAY = 420;      // ms tras la carga en que empiezan a entrar las cards
+const CARDS_DELAY = 260;      // ms en que empiezan a entrar las cards
 const CARDS_STAGGER = 80;     // ms entre card y card
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const grid = document.getElementById('product-grid');
+let products = PRODUCTS.map((p) => ({ ...p }));
 
-/* --------------------------------------------------------------------------
-   2. Render
-   -------------------------------------------------------------------------- */
+const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
 
 function el(tag, className) {
   const node = document.createElement(tag);
@@ -39,32 +45,45 @@ function el(tag, className) {
   return node;
 }
 
-function productCard({ name, url, logo }) {
+async function loadProducts() {
+  try {
+    const res = await fetch(DATA_URL); // la precarga del <head> se reutiliza; el servidor fuerza a revalidar
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data) && data.length) return data;
+    }
+  } catch {
+    // Sin servidor (por ejemplo, abriendo index.html directo): se usan los de PRODUCTS
+  }
+  return PRODUCTS.map((p) => ({ ...p }));
+}
+
+/* --------------------------------------------------------------------------
+   2. Render
+   -------------------------------------------------------------------------- */
+
+function productCard({ name, url, image }) {
   const card = el('a', 'card');
   card.href = url;
-
-  const fx = el('span', 'card__fx');
-  fx.setAttribute('aria-hidden', 'true');
-  fx.append(el('span', 'card__wave'), el('span', 'card__wave card__wave--echo'));
 
   const media = el('span', 'card__media');
   const fallback = el('span', 'card__fallback');
   fallback.textContent = name.trim().charAt(0).toUpperCase();
   fallback.setAttribute('aria-hidden', 'true');
-  fallback.hidden = Boolean(logo);
+  fallback.hidden = Boolean(image);
 
-  if (logo) {
+  if (image) {
     const img = new Image();
-    img.className = 'card__logo';
-    img.alt = `Logo de ${name}`;
-    img.width = 160;
-    img.height = 160;
+    img.className = 'card__img';
+    img.alt = `Imagen de ${name}`;
+    img.width = 800;
+    img.height = 492;
     img.decoding = 'async';
     img.addEventListener('error', () => {
       img.remove();
       fallback.hidden = false;
     }, { once: true });
-    img.src = logo;
+    img.src = image;
     media.append(img);
   }
   media.append(fallback);
@@ -72,8 +91,26 @@ function productCard({ name, url, logo }) {
   const label = el('span', 'card__name');
   label.textContent = name;
 
-  card.append(fx, media, label);
+  const fx = el('span', 'card__fx');
+  fx.setAttribute('aria-hidden', 'true');
+  fx.append(el('span', 'card__wave'), el('span', 'card__wave card__wave--echo'));
+
+  card.append(media, label, fx);
   return card;
+}
+
+function editButton(product, index) {
+  const button = el('button', 'card__edit');
+  button.type = 'button';
+  button.dataset.index = String(index);
+  button.setAttribute('aria-label', `Editar ${product.name}`);
+  button.title = 'Editar';
+  button.innerHTML = PENCIL;
+  return button;
+}
+
+function fillProductItem(item, product, index) {
+  item.replaceChildren(productCard(product), editButton(product, index));
 }
 
 function comingSoonCard() {
@@ -86,17 +123,23 @@ function comingSoonCard() {
   return card;
 }
 
-function renderProducts(grid) {
-  const total = Math.max(PRODUCTS.length, MIN_SLOTS);
-  const items = [];
+function renderProducts() {
+  const total = Math.max(products.length, MIN_SLOTS);
+  grid.style.setProperty('--rows-3', String(Math.ceil(total / 3)));
+  grid.style.setProperty('--rows-2', String(Math.ceil(total / 2)));
 
+  const items = [];
   for (let i = 0; i < total; i++) {
     const item = el('li', 'grid__item reveal');
     item.style.setProperty('--delay', `${CARDS_DELAY + i * CARDS_STAGGER}ms`);
-    item.append(i < PRODUCTS.length ? productCard(PRODUCTS[i]) : comingSoonCard());
+    if (i < products.length) {
+      item.classList.add('is-product');
+      fillProductItem(item, products[i], i);
+    } else {
+      item.append(comingSoonCard());
+    }
     items.push(item);
   }
-
   grid.replaceChildren(...items);
 }
 
@@ -127,13 +170,14 @@ function ripple(card, x, y) {
   card.classList.add('is-waving');
 }
 
-function bindCardEffects(grid) {
-  const findCard = (target) => target instanceof Element && target.closest('.card:not(.card--soon)');
+function bindCardEffects() {
+  const findItem = (target) => target instanceof Element && target.closest('.grid__item.is-product');
 
   grid.addEventListener('pointerover', (e) => {
     if (e.pointerType === 'touch') return;
-    const card = findCard(e.target);
-    if (!card || card.contains(e.relatedTarget)) return; // solo al entrar
+    const item = findItem(e.target);
+    if (!item || item.contains(e.relatedTarget)) return; // solo al entrar
+    const card = item.querySelector('.card');
     const p = localPoint(card, e.clientX, e.clientY);
     card.style.setProperty('--mx', `${p.x}px`);
     card.style.setProperty('--my', `${p.y}px`);
@@ -144,10 +188,10 @@ function bindCardEffects(grid) {
   let pending = null;
   grid.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
-    const card = findCard(e.target);
-    if (!card) return;
+    const item = findItem(e.target);
+    if (!item) return;
     const first = pending === null;
-    pending = { card, x: e.clientX, y: e.clientY };
+    pending = { card: item.querySelector('.card'), x: e.clientX, y: e.clientY };
     if (!first) return;
     requestAnimationFrame(() => {
       const p = localPoint(pending.card, pending.x, pending.y);
@@ -159,8 +203,8 @@ function bindCardEffects(grid) {
 
   // Teclado: la onda nace en el centro
   grid.addEventListener('focusin', (e) => {
-    const card = findCard(e.target);
-    if (!card || !card.matches(':focus-visible')) return;
+    const card = e.target instanceof Element && e.target.closest('.card');
+    if (!card || card.classList.contains('card--soon') || !card.matches(':focus-visible')) return;
     card.style.setProperty('--mx', '50%');
     card.style.setProperty('--my', '50%');
     ripple(card, card.offsetWidth / 2, card.offsetHeight / 2);
@@ -171,10 +215,210 @@ function bindCardEffects(grid) {
       e.target.closest('.card').classList.remove('is-waving');
     }
   });
+
+  grid.addEventListener('click', (e) => {
+    const button = e.target instanceof Element && e.target.closest('.card__edit');
+    if (button) openEditor(Number(button.dataset.index));
+  });
 }
 
 /* --------------------------------------------------------------------------
-   4. Campo de estrellas
+   4. Editor: cambia imagen, nombre y URL y lo guarda en el servidor
+   -------------------------------------------------------------------------- */
+
+const editor = {
+  dialog: document.getElementById('editor'),
+  form: document.getElementById('editor-form'),
+  drop: document.getElementById('editor-drop'),
+  preview: document.getElementById('editor-preview'),
+  file: document.getElementById('editor-file'),
+  name: document.getElementById('editor-name'),
+  url: document.getElementById('editor-url'),
+  status: document.getElementById('editor-status'),
+  save: document.getElementById('editor-save'),
+  index: -1,
+  image: null, // data URL de la imagen nueva, si se eligió una
+};
+
+function setStatus(message, isError = false) {
+  editor.status.textContent = message;
+  editor.status.classList.toggle('is-error', isError);
+}
+
+function openEditor(index) {
+  const product = products[index];
+  if (!product) return;
+  editor.index = index;
+  editor.image = null;
+  editor.name.value = product.name;
+  editor.url.value = product.url;
+  editor.file.value = '';
+  if (product.image) editor.preview.src = product.image;
+  else editor.preview.removeAttribute('src');
+  setStatus('');
+  editor.save.disabled = false;
+  editor.dialog.showModal();
+}
+
+// Redimensiona en el navegador (máx. 1600 px) y convierte a WebP, o a JPEG si no hay WebP
+async function prepareImage(file) {
+  if (!file || !file.type.startsWith('image/')) throw new Error('El archivo no es una imagen.');
+  const src = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+      image.src = src;
+    });
+    const w0 = img.naturalWidth || 1600;
+    const h0 = img.naturalHeight || 984;
+    const scale = Math.min(1, 1600 / w0, 1600 / h0);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w0 * scale));
+    canvas.height = Math.max(1, Math.round(h0 * scale));
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    let data = canvas.toDataURL('image/webp', 0.86);
+    if (!data.startsWith('data:image/webp')) data = canvas.toDataURL('image/jpeg', 0.88);
+    return data;
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+}
+
+async function pickImage(file) {
+  try {
+    setStatus('Preparando imagen…');
+    editor.image = await prepareImage(file);
+    editor.preview.src = editor.image;
+    setStatus('');
+  } catch (err) {
+    setStatus(err.message, true);
+  }
+}
+
+async function api(path, method, body) {
+  const res = await fetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+  return data;
+}
+
+async function saveEditor(e) {
+  e.preventDefault();
+  if (!editor.form.reportValidity()) return;
+
+  const current = products[editor.index];
+  editor.save.disabled = true;
+  setStatus('Guardando…');
+
+  try {
+    let image = current.image;
+    if (editor.image) {
+      ({ image } = await api(API.images, 'POST', { id: current.id, data: editor.image }));
+    }
+    const next = products.map((p, i) => (i === editor.index
+      ? { ...p, name: editor.name.value.trim(), url: editor.url.value.trim(), image }
+      : p));
+    const saved = await api(API.products, 'PUT', next);
+    products = saved.products;
+
+    const item = grid.children[editor.index];
+    fillProductItem(item, products[editor.index], editor.index);
+    editor.dialog.close();
+  } catch (err) {
+    const offline = err instanceof TypeError; // fetch sin servidor
+    setStatus(offline ? 'No hay conexión con el servidor de edición.' : err.message, true);
+    editor.save.disabled = false;
+  }
+}
+
+function bindEditor() {
+  editor.form.addEventListener('submit', saveEditor);
+  editor.file.addEventListener('change', () => pickImage(editor.file.files[0]));
+
+  editor.dialog.addEventListener('click', (e) => {
+    if (e.target === editor.dialog || (e.target instanceof Element && e.target.closest('[data-close]'))) {
+      editor.dialog.close();
+    }
+  });
+
+  // Arrastrar y soltar una imagen sobre la vista previa
+  ['dragenter', 'dragover'].forEach((type) => editor.drop.addEventListener(type, (e) => {
+    e.preventDefault();
+    editor.drop.classList.add('is-dragging');
+  }));
+  ['dragleave', 'drop'].forEach((type) => editor.drop.addEventListener(type, () => {
+    editor.drop.classList.remove('is-dragging');
+  }));
+  editor.drop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    pickImage(e.dataTransfer.files[0]);
+  });
+}
+
+/* --------------------------------------------------------------------------
+   5. Hero: cada cierto tiempo una letra al azar se voltea de cabeza,
+      se queda así un momento y vuelve. Lento y una por una.
+   -------------------------------------------------------------------------- */
+
+function splitHero(title) {
+  const text = title.textContent.trim();
+  title.setAttribute('aria-label', text);
+  // Las letras se agrupan por palabra para que el título nunca se corte a media palabra
+  const nodes = [];
+  text.split(/\s+/).forEach((word, i) => {
+    if (i) nodes.push(document.createTextNode(' '));
+    const wrap = el('span', 'hero__word');
+    wrap.setAttribute('aria-hidden', 'true');
+    for (const ch of word) {
+      const span = el('span', 'hero__char');
+      span.textContent = ch;
+      wrap.append(span);
+    }
+    nodes.push(wrap);
+  });
+  title.replaceChildren(...nodes);
+  return [...title.querySelectorAll('.hero__char')];
+}
+
+function flipLetters(chars) {
+  if (!chars.length || typeof Element.prototype.animate !== 'function') return;
+
+  const FLIP = 1700;  // ms en voltearse
+  const HOLD = 2600;  // ms de cabeza
+  const total = FLIP * 2 + HOLD;
+  const ease = 'cubic-bezier(0.65, 0, 0.35, 1)';
+  const busy = new Set();
+
+  function flipOne() {
+    const free = chars.filter((c) => !busy.has(c));
+    const char = free[Math.floor(Math.random() * free.length)];
+    if (!char) return;
+    busy.add(char);
+    const anim = char.animate([
+      { transform: 'perspective(500px) rotateX(0deg)', easing: ease },
+      { transform: 'perspective(500px) rotateX(180deg)', offset: FLIP / total },
+      { transform: 'perspective(500px) rotateX(180deg)', offset: (FLIP + HOLD) / total, easing: ease },
+      { transform: 'perspective(500px) rotateX(360deg)' },
+    ], { duration: total });
+    anim.finished.catch(() => {}).finally(() => busy.delete(char));
+  }
+
+  function tick() {
+    if (!reducedMotion.matches && !document.hidden) flipOne();
+    setTimeout(tick, 1500 + Math.random() * 1700);
+  }
+
+  setTimeout(tick, 2000); // después de la entrada
+}
+
+/* --------------------------------------------------------------------------
+   6. Campo de estrellas
    -------------------------------------------------------------------------- */
 
 function starfield(canvas) {
@@ -209,7 +453,6 @@ function starfield(canvas) {
   function makeStar() {
     const size = 0.5 + 1.3 * Math.pow(Math.random(), 2.2); // más estrellas pequeñas que grandes
     const depth = (size - 0.5) / 1.3;                      // 0 = lejos, 1 = cerca
-    const twinkle = Math.random() < 0.28;
     return {
       x: Math.random() * w,
       y: Math.random() * h,
@@ -217,7 +460,7 @@ function starfield(canvas) {
       depth,
       alpha: 0.16 + Math.random() * 0.42 + depth * 0.32,
       speed: 1.2 + depth * 5.5, // px/s: las grandes se mueven un poco más rápido
-      twinkle,
+      twinkle: Math.random() < 0.28,
       period: rand(3200, 9000),
       phase: Math.random() * Math.PI * 2,
     };
@@ -402,10 +645,15 @@ function starfield(canvas) {
    Inicio
    -------------------------------------------------------------------------- */
 
-const grid = document.getElementById('product-grid');
-renderProducts(grid);
-bindCardEffects(grid);
 document.getElementById('year').textContent = String(new Date().getFullYear());
+bindCardEffects();
+bindEditor();
+flipLetters(splitHero(document.getElementById('hero')));
+
+loadProducts().then((list) => {
+  products = list;
+  renderProducts();
+});
 
 // El fondo arranca cuando la página ya cargó, para no competir con el contenido
 const startStarfield = () => starfield(document.getElementById('starfield'));
