@@ -1,0 +1,384 @@
+/* ============================================================
+   Intragravity — Software Factory
+   Estética: sobria, minimalista, premium. Ciencia ficción seria.
+   Sin neón, sin gamer, sin ilustraciones caricaturescas.
+   ============================================================ */
+
+/* Variables de diseño */
+:root {
+  --bg: #0A0A0C;
+  --text: #EDEBE6;
+  --accent: #E8B46A;
+  --text-secondary: rgba(237, 235, 230, 0.55);
+  --border: rgba(237, 235, 230, 0.12);
+  --border-hover: rgba(237, 235, 230, 0.30);
+  --card-bg: rgba(237, 235, 230, 0.03);
+
+  --font-title: 'Michroma', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-body: 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+  --radius: 16px;
+  --max-width: 1100px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --transition: 300ms var(--ease);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+/* ------------------------------------------------------------
+   Fondo animado (canvas a pantalla completa, detrás de todo)
+   ------------------------------------------------------------ */
+#bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  display: block;
+}
+
+/* ------------------------------------------------------------
+   Header
+   ------------------------------------------------------------ */
+.site-header {
+  position: relative;
+  z-index: 1;
+  padding: 40px 24px;
+}
+
+.header-inner {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.logo-link {
+  display: block;
+  transition: transform var(--transition);
+}
+
+.logo-link:focus-visible {
+  outline: none;
+  transform: scale(1.02);
+}
+
+.logo-link img {
+  width: 200px; /* tamaño moderado */
+  height: auto;
+  filter: drop-shadow(0 0 14px rgba(232, 180, 106, 0.10));
+}
+
+/* ------------------------------------------------------------
+   Título de sección + línea decorativa
+   ------------------------------------------------------------ */
+.section-header {
+  max-width: var(--max-width);
+  margin: 0 auto 10px;
+  padding: 0 24px;
+  text-align: center;
+  position: relative;
+}
+
+.decor-line {
+  display: block;
+  width: 40px;
+  height: 1px;
+  background: var(--accent);
+  margin: 0 auto 16px;
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: opacity 600ms var(--ease), transform 600ms var(--ease);
+}
+
+.section-title {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 2rem;
+  letter-spacing: 0.45em;
+  text-transform: uppercase;
+  color: var(--text);
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 700ms var(--ease), transform 700ms var(--ease);
+}
+
+.card.is-visible,
+.section-title.is-visible,
+.decor-line.is-visible,
+.logo-link img.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ------------------------------------------------------------
+   Grid de cards
+   ------------------------------------------------------------ */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  max-width: var(--max-width);
+  margin: 0 auto 64px;
+  padding: 0 24px;
+  list-style: none;
+}
+
+@media (max-width: 900px) {
+  .grid { grid-template-columns: repeat(2, 1fr); gap: 20px; }
+}
+@media (max-width: 600px) {
+  .grid { grid-template-columns: 1fr; gap: 20px; }
+}
+
+/* ------------------------------------------------------------
+   Card base (enlace completo)
+   ------------------------------------------------------------ */
+.card {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--text);
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 700ms var(--ease), transform 700ms var(--ease);
+}
+
+.card-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  width: 100%;
+  color: inherit;
+  text-decoration: inherit;
+  outline: none;
+}
+
+.card:focus-visible {
+  outline: none;
+  border-color: var(--border-hover);
+  box-shadow: 0 0 0 1px var(--border-hover);
+}
+
+.card:focus-visible .card-logo {
+  transform: translateY(-2px);
+}
+
+/* Estado hover (ratón) — bajo prefers-reduced-motion se desactiva */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card:hover {
+    transform: scale(1.04);
+    border-color: var(--border-hover);
+    box-shadow: 0 0 40px rgba(232, 180, 106, 0.06);
+  }
+  .card:hover .card-logo {
+    transform: translateY(-2px);
+  }
+}
+
+/* Brillo radial que sigue al cursor dentro de la card */
+.card-glow {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 200px; height: 200px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at center, rgba(232, 180, 106, 0.07) 0%, transparent 62%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 300ms ease, left 120ms ease, top 120ms ease;
+  z-index: 1;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card:hover .card-glow {
+    opacity: 0.55;
+  }
+}
+
+/* Ondas de onda gravitacional originadas en el cursor */
+.card-wave {
+  position: absolute;
+  left: var(--x, 50%); top: var(--y, 50%);
+  transform: translate(-50%, -50%) scale(0);
+  border-radius: 50%;
+  pointer-events: none;
+  box-sizing: border-box;
+  opacity: 0;
+  transition: transform 700ms ease-out, opacity 700ms ease-out;
+  z-index: 2;
+}
+
+.card-wave-1 {
+  width: 4px; height: 4px;
+  border: 1px solid rgba(237, 235, 230, 0.34);
+}
+
+.card-wave-2 {
+  width: 2px; height: 2px;
+  border: 1px solid rgba(237, 235, 230, 0.16);
+  transition-delay: 120ms;
+}
+
+/* Logo del producto dentro de la card */
+.card-logo {
+  width: 52%;
+  max-width: 150px;
+  max-height: 34%;
+  height: auto;
+  margin-bottom: 14px;
+  transition: transform var(--transition);
+  filter: drop-shadow(0 0 10px rgba(0, 0, 0, 0.35));
+}
+
+.card-title {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 1.12rem;
+  letter-spacing: 0.30em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+/* Fallback: inicial en círculo si el logo no carga */
+.logo-fallback {
+  width: 64px; height: 64px;
+  border-radius: 50%;
+  background: var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 1.2rem;
+  letter-spacing: 0.05em;
+  margin-bottom: 14px;
+}
+
+/* ------------------------------------------------------------
+   Card "Próximamente"
+   ------------------------------------------------------------ */
+.card-coming-soon {
+  cursor: default;
+  border: 1px dashed var(--text-secondary);
+  background: transparent;
+  pointer-events: none;
+  user-select: none;
+  flex-direction: column;
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 700ms var(--ease), transform 700ms var(--ease);
+}
+
+.card-coming-soon .card-wave,
+.card-coming-soon .card-glow {
+  display: none;
+}
+
+.coming-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-bottom: 14px;
+  box-shadow: 0 0 14px var(--accent);
+  animation: pulse-dot 2.4s ease-in-out infinite;
+}
+
+.coming-title {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 1rem;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 0.45; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
+/* ------------------------------------------------------------
+   Footer
+   ------------------------------------------------------------ */
+.site-footer {
+  max-width: var(--max-width);
+  margin: 0 auto 40px;
+  padding: 0 24px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ------------------------------------------------------------
+   Respeto a prefers-reduced-motion
+   ------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  .card-wave,
+  .card-glow {
+    display: none !important;
+  }
+  .card,
+  .card-coming-soon,
+  .section-title,
+  .decor-line,
+  .logo-link img {
+    transition: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  .card:hover {
+    transform: none;
+    box-shadow: none;
+    border-color: var(--border);
+  }
+  .card:hover .card-logo {
+    transform: none;
+  }
+  .coming-dot {
+    animation: none;
+    opacity: 0.7;
+  }
+}

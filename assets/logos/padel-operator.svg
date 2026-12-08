@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-labelledby="padelTitle">
+  <title id="padelTitle">Padel Operator — logo (placeholder)</title>
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#EDEBE6" stroke-width="6" opacity="0.5"/>
+  <text x="100" y="114" text-anchor="middle" font-family="Inter, sans-serif" font-weight="600" font-size="44" fill="#EDEBE6" letter-spacing="0.02em">PO</text>
+</svg>
