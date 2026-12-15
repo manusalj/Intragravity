@@ -1,6 +1,6 @@
 # Intragravity · Software Factory
 
-Landing de [intragravity.cyou](https://intragravity.cyou). HTML, CSS y JavaScript puros, sin dependencias ni build. Abriendo `index.html` directo también funciona (con los productos por defecto y sin edición).
+Landing de [intragravity.com](https://intragravity.com). HTML, CSS y JavaScript puros, sin dependencias ni build. Abriendo `index.html` directo también funciona (con los productos por defecto y sin edición).
 
 ```
 index.html               Estructura, metadatos, logo incrustado y el editor

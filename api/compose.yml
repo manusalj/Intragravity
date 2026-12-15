@@ -1,5 +1,5 @@
 # API de edición de la landing. Se conecta a la red de Caddy (zeus_default),
-# que le pasa las peticiones de https://intragravity.cyou/api/*.
+# que le pasa las peticiones de https://intragravity.com/api/*.
 services:
   api:
     image: python:3.13-alpine

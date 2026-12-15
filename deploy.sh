@@ -7,7 +7,7 @@ HOST="${DEPLOY_HOST:-admin@217.77.13.71}"
 KEY="${DEPLOY_KEY:-$HOME/.ssh/zeus_vps}"
 WEB="/var/www/intragravity/html"
 API_DIR="/opt/intragravity"
-SITE="https://intragravity.cyou"
+SITE="https://intragravity.com"
 SSH=(ssh -i "$KEY" "$HOST")
 
 cd "$(dirname "$0")"
