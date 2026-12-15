@@ -23,7 +23,7 @@ const PRODUCTS = [
   { id: 'spark',          name: 'Spark',          url: 'https://spark.intragravity.cyou',         image: 'assets/covers/spark.svg',          description: '', mrr: '' },
   { id: 'prisma',         name: 'Prisma',         url: 'https://prisma.intragravity.cyou',        image: 'assets/covers/prisma.svg',         description: '', mrr: '' },
   { id: 'padel-operator', name: 'Padel Operator', url: 'https://padeloperator.intragravity.cyou', image: 'assets/covers/padel-operator.svg', description: '', mrr: '' },
-  { id: 'visitrush',      name: 'VisitRush',      url: 'https://visitrush.intragravity.cyou',     image: 'assets/covers/visitrush.svg',      description: '', mrr: '' },
+  { id: 'proximavisita',  name: 'Próxima Visita', url: 'https://proximavisita.com',               image: 'assets/covers/proximavisita.svg',  description: 'Ads + agentes para bienes raíces en México.', mrr: '' },
   { id: 'shotery',        name: 'Shotery',        url: 'https://shotery.com',                     image: 'assets/covers/shotery.svg',        description: '', mrr: '' },
 ];
 
@@ -67,6 +67,10 @@ async function loadProducts() {
 function productCard({ name, url, image }) {
   const card = el('a', 'card');
   card.href = url;
+  // El software se abre en otra pestaña para no perder al visitante de la landing.
+  card.target = '_blank';
+  card.rel = 'noopener noreferrer';
+  card.setAttribute('aria-label', `${name} (se abre en otra pestaña)`);
 
   const media = el('span', 'card__media');
   const fallback = el('span', 'card__fallback');
