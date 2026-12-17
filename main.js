@@ -3,9 +3,8 @@
    1. Productos (configuración)
    2. Render de cards
    3. Efectos de hover / foco (ondas y brillo)
-   4. Editor (lápiz)
-   5. Hero: letras que se voltean
-   6. Campo de estrellas (canvas)
+   4. Hero: letras que se voltean
+   5. Campo de estrellas (canvas)
    ========================================================================== */
 
 'use strict';
@@ -14,8 +13,8 @@
    1. PRODUCTOS por defecto.
    id: identificador fijo (minúsculas, sin espacios) · name: nombre visible
    url: a dónde lleva la card · image: imagen que cubre la card
-   description y mrr: lo que muestra el botón (i); se editan también con el lápiz
-   Si en el servidor existe data/products.json (se crea al editar con el lápiz),
+   description y mrr: lo que muestra el botón (i)
+   Si en el servidor existe data/products.json,
    esa lista manda sobre esta.
    Con menos de 6 productos, los huecos se rellenan con "Próximamente".
    -------------------------------------------------------------------------- */
@@ -28,7 +27,6 @@ const PRODUCTS = [
 ];
 
 const DATA_URL = 'data/products.json';
-const API = { products: 'api/products', images: 'api/images' };
 
 const MIN_SLOTS = 6;          // 3 × 2 en desktop
 const CARDS_DELAY = 260;      // ms en que empiezan a entrar las cards
@@ -38,7 +36,6 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const grid = document.getElementById('product-grid');
 let products = PRODUCTS.map((p) => ({ ...p }));
 
-const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
 const INFO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v6M12 7.25h.01"/></svg>';
 
 function el(tag, className) {
@@ -110,7 +107,7 @@ function cardButton(kind, label, icon, index) {
   button.type = 'button';
   button.dataset.index = String(index);
   button.setAttribute('aria-label', label);
-  button.title = kind === 'info' ? 'Información' : 'Editar';
+  button.title = 'Información';
   button.innerHTML = icon;
   if (kind === 'info') {
     button.setAttribute('aria-haspopup', 'dialog');
@@ -124,7 +121,6 @@ function fillProductItem(item, product, index) {
   item.replaceChildren(
     productCard(product),
     cardButton('info', `Información de ${product.name}`, INFO_ICON, index),
-    cardButton('edit', `Editar ${product.name}`, PENCIL, index),
   );
 }
 
@@ -235,8 +231,7 @@ function bindCardEffects() {
     const button = e.target instanceof Element && e.target.closest('.card__btn');
     if (!button) return;
     const index = Number(button.dataset.index);
-    if (button.classList.contains('card__edit')) openEditor(index);
-    else toggleInfo(index);
+    toggleInfo(index);
   });
 }
 
@@ -344,168 +339,7 @@ function bindInfo() {
 }
 
 /* --------------------------------------------------------------------------
-   4. Editor: cambia imagen, nombre y URL y lo guarda en el servidor
-   -------------------------------------------------------------------------- */
-
-const editor = {
-  dialog: document.getElementById('editor'),
-  form: document.getElementById('editor-form'),
-  drop: document.getElementById('editor-drop'),
-  preview: document.getElementById('editor-preview'),
-  file: document.getElementById('editor-file'),
-  name: document.getElementById('editor-name'),
-  url: document.getElementById('editor-url'),
-  mrr: document.getElementById('editor-mrr'),
-  description: document.getElementById('editor-description'),
-  count: document.getElementById('editor-count'),
-  status: document.getElementById('editor-status'),
-  save: document.getElementById('editor-save'),
-  index: -1,
-  image: null, // data URL de la imagen nueva, si se eligió una
-};
-
-function setStatus(message, isError = false) {
-  editor.status.textContent = message;
-  editor.status.classList.toggle('is-error', isError);
-}
-
-function updateCount() {
-  editor.count.textContent = `${editor.description.value.length}/${editor.description.maxLength}`;
-}
-
-function openEditor(index) {
-  const product = products[index];
-  if (!product) return;
-  closeInfo(false);
-  editor.index = index;
-  editor.image = null;
-  editor.name.value = product.name;
-  editor.url.value = product.url;
-  editor.mrr.value = product.mrr || '';
-  editor.description.value = product.description || '';
-  updateCount();
-  editor.file.value = '';
-  if (product.image) editor.preview.src = product.image;
-  else editor.preview.removeAttribute('src');
-  setStatus('');
-  editor.save.disabled = false;
-  editor.dialog.showModal();
-}
-
-// Redimensiona en el navegador y convierte a WebP, o a JPEG si el navegador no exporta WebP (Safari).
-// 1200 px cubren de sobra una card (~370 px de ancho, ×2 en pantallas retina).
-const MAX_IMAGE_SIDE = 1200;
-
-async function prepareImage(file) {
-  if (!file || !file.type.startsWith('image/')) throw new Error('El archivo no es una imagen.');
-  const src = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((resolve, reject) => {
-      const image = new Image();
-      image.onload = () => resolve(image);
-      image.onerror = () => reject(new Error('No se pudo leer la imagen.'));
-      image.src = src;
-    });
-    const w0 = img.naturalWidth || MAX_IMAGE_SIDE;
-    const h0 = img.naturalHeight || Math.round(MAX_IMAGE_SIDE * 0.615);
-    const scale = Math.min(1, MAX_IMAGE_SIDE / w0, MAX_IMAGE_SIDE / h0);
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(w0 * scale));
-    canvas.height = Math.max(1, Math.round(h0 * scale));
-    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-    let data = canvas.toDataURL('image/webp', 0.82);
-    if (!data.startsWith('data:image/webp')) data = canvas.toDataURL('image/jpeg', 0.8);
-    return data;
-  } finally {
-    URL.revokeObjectURL(src);
-  }
-}
-
-async function pickImage(file) {
-  try {
-    setStatus('Preparando imagen…');
-    editor.image = await prepareImage(file);
-    editor.preview.src = editor.image;
-    setStatus('');
-  } catch (err) {
-    setStatus(err.message, true);
-  }
-}
-
-async function api(path, method, body) {
-  const res = await fetch(path, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
-  return data;
-}
-
-async function saveEditor(e) {
-  e.preventDefault();
-  if (!editor.form.reportValidity()) return;
-
-  const current = products[editor.index];
-  editor.save.disabled = true;
-  setStatus('Guardando…');
-
-  try {
-    let image = current.image;
-    if (editor.image) {
-      ({ image } = await api(API.images, 'POST', { id: current.id, data: editor.image }));
-    }
-    const next = products.map((p, i) => (i === editor.index
-      ? {
-        ...p,
-        name: editor.name.value.trim(),
-        url: editor.url.value.trim(),
-        image,
-        mrr: editor.mrr.value.trim(),
-        description: editor.description.value.trim(),
-      }
-      : p));
-    const saved = await api(API.products, 'PUT', next);
-    products = saved.products;
-
-    const item = grid.children[editor.index];
-    fillProductItem(item, products[editor.index], editor.index);
-    editor.dialog.close();
-  } catch (err) {
-    const offline = err instanceof TypeError; // fetch sin servidor
-    setStatus(offline ? 'No hay conexión con el servidor de edición.' : err.message, true);
-    editor.save.disabled = false;
-  }
-}
-
-function bindEditor() {
-  editor.form.addEventListener('submit', saveEditor);
-  editor.file.addEventListener('change', () => pickImage(editor.file.files[0]));
-  editor.description.addEventListener('input', updateCount);
-
-  editor.dialog.addEventListener('click', (e) => {
-    if (e.target === editor.dialog || (e.target instanceof Element && e.target.closest('[data-close]'))) {
-      editor.dialog.close();
-    }
-  });
-
-  // Arrastrar y soltar una imagen sobre la vista previa
-  ['dragenter', 'dragover'].forEach((type) => editor.drop.addEventListener(type, (e) => {
-    e.preventDefault();
-    editor.drop.classList.add('is-dragging');
-  }));
-  ['dragleave', 'drop'].forEach((type) => editor.drop.addEventListener(type, () => {
-    editor.drop.classList.remove('is-dragging');
-  }));
-  editor.drop.addEventListener('drop', (e) => {
-    e.preventDefault();
-    pickImage(e.dataTransfer.files[0]);
-  });
-}
-
-/* --------------------------------------------------------------------------
-   5. Hero: cada cierto tiempo una letra al azar se voltea de cabeza,
+   4. Hero: cada cierto tiempo una letra al azar se voltea de cabeza,
       se queda así un momento y vuelve. Lento y una por una.
    -------------------------------------------------------------------------- */
 
@@ -567,7 +401,7 @@ function flipLetters(title) {
 }
 
 /* --------------------------------------------------------------------------
-   6. Campo de estrellas
+   5. Campo de estrellas
    -------------------------------------------------------------------------- */
 
 function starfield(canvas) {
@@ -797,7 +631,6 @@ function starfield(canvas) {
 document.getElementById('year').textContent = String(new Date().getFullYear());
 bindCardEffects();
 bindInfo();
-bindEditor();
 flipLetters(document.getElementById('hero'));
 
 loadProducts().then((list) => {

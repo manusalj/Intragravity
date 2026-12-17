@@ -36,7 +36,7 @@
 
   <link rel="stylesheet" href="styles.css">
   <link rel="preload" href="data/products.json" as="fetch" crossorigin>
-  <script src="main.js?v=2" defer></script>
+  <script src="main.js?v=3" defer></script>
 </head>
 <body>
   <canvas class="starfield" id="starfield" aria-hidden="true"></canvas>
@@ -58,55 +58,9 @@
 
   <footer class="site-footer">
     <p>&copy; <span id="year">2026</span> Intragravity</p>
+    <p>Manuel Salgado Jiménez · <a href="mailto:hola@intragravity.com">hola@intragravity.com</a></p>
+    <p><a href="/privacidad/">Aviso de privacidad</a> · <a href="/condiciones/">Condiciones del servicio</a> · <a href="/eliminacion-datos/">Eliminación de datos</a></p>
   </footer>
-
-  <!-- Editor de cards (se abre con el lápiz) -->
-  <dialog class="editor" id="editor" aria-labelledby="editor-title">
-    <form class="editor__form" id="editor-form">
-      <div class="editor__head">
-        <h2 class="editor__title" id="editor-title">Editar producto</h2>
-        <button class="editor__close" type="button" data-close aria-label="Cerrar">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-        </button>
-      </div>
-
-      <div class="editor__drop" id="editor-drop">
-        <img class="editor__preview" id="editor-preview" alt="Vista previa de la imagen">
-        <label class="editor__pick">
-          <input class="visually-hidden" id="editor-file" type="file" accept="image/*">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 20h14"/></svg>
-          Cambiar imagen
-        </label>
-      </div>
-      <p class="editor__hint">JPG, PNG, WebP o SVG. También puedes arrastrarla aquí.</p>
-
-      <div class="field-row">
-        <label class="field">
-          <span class="field__label">Nombre</span>
-          <input class="field__input" id="editor-name" name="name" required maxlength="40" autocomplete="off">
-        </label>
-        <label class="field">
-          <span class="field__label">MRR</span>
-          <input class="field__input" id="editor-mrr" name="mrr" maxlength="32" placeholder="$0 USD" autocomplete="off">
-        </label>
-      </div>
-      <label class="field">
-        <span class="field__label">URL</span>
-        <input class="field__input" id="editor-url" name="url" type="url" required pattern="https?://.+" placeholder="https://" autocomplete="off" spellcheck="false">
-      </label>
-      <label class="field">
-        <span class="field__label">Descripción <span class="field__count" id="editor-count" aria-hidden="true"></span></span>
-        <textarea class="field__input field__input--area" id="editor-description" name="description" maxlength="240" rows="3" placeholder="Qué hace este software, en una o dos frases."></textarea>
-      </label>
-
-      <p class="editor__status" id="editor-status" role="status" aria-live="polite"></p>
-
-      <div class="editor__actions">
-        <button class="btn btn--ghost" type="button" data-close>Cancelar</button>
-        <button class="btn btn--primary" id="editor-save" type="submit">Guardar</button>
-      </div>
-    </form>
-  </dialog>
 
   <!-- Información de una card (se abre con la i) -->
   <div class="info" id="info" role="dialog" aria-modal="false" aria-labelledby="info-title" hidden>

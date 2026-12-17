@@ -947,3 +947,6 @@ svg {
     opacity: 0;
   }
 }
+
+.site-footer a { color: inherit; }
+.site-footer p { margin: 2px 0; }

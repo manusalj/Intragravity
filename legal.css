@@ -1,0 +1,7 @@
+body{margin:0;background:#0A0A0C;color:#EDEBE6;font:16px/1.65 Inter,system-ui,-apple-system,sans-serif}
+main{max-width:720px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:2rem;line-height:1.2;margin:32px 0 4px}
+h2{font-size:1.15rem;margin:32px 0 8px}
+a{color:#E8B46A}
+.date,footer{color:rgb(237 235 230 / .55);font-size:.875rem}
+footer{margin-top:48px;border-top:1px solid rgb(237 235 230 / .12);padding-top:16px}
