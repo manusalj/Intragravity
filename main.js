@@ -5,6 +5,7 @@
    3. Efectos de hover / foco (ondas y brillo)
    4. Hero: letras que se voltean
    5. Campo de estrellas (canvas)
+   6. Trabajos de cada servicio (la lista vive en works.js)
    ========================================================================== */
 
 'use strict';
@@ -625,6 +626,108 @@ function starfield(canvas) {
 }
 
 /* --------------------------------------------------------------------------
+   6. Trabajos de cada servicio
+   -------------------------------------------------------------------------- */
+
+const IS_LOCAL = ['', 'localhost', '127.0.0.1'].includes(location.hostname);
+const EMPTY_SLOTS = { renders: 3, websites: 2, leads: 3, maps: 2 };
+const LINK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+
+function emptyWork(text) {
+  const frame = el('span', 'work__frame work__frame--empty');
+  frame.textContent = text;
+  return frame;
+}
+
+function workMedia({ title, media }) {
+  if (/\.(mp4|webm)$/i.test(media)) {
+    const video = el('video', 'work__media');
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = 'metadata';
+    video.controls = reducedMotion.matches; // sin reproducción automática, la persona decide
+    video.setAttribute('aria-label', title);
+    video.src = media;
+    return video;
+  }
+  const img = el('img', 'work__media');
+  img.alt = title;
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.src = media;
+  return img;
+}
+
+function workItem(work) {
+  const item = el('li');
+  const box = el(work.url ? 'a' : 'div', 'work');
+  if (work.url) {
+    box.href = work.url;
+    box.target = '_blank';
+    box.rel = 'noopener noreferrer';
+    box.setAttribute('aria-label', `${work.title} (se abre en otra pestaña)`);
+  }
+
+  const frame = el('span', 'work__frame');
+  const media = workMedia(work);
+  media.addEventListener('error', () => {
+    if (IS_LOCAL) {
+      frame.replaceWith(emptyWork(`No se encontró ${work.media}`));
+      return;
+    }
+    const list = item.parentElement;
+    item.remove();
+    if (list && !list.children.length) list.hidden = true;
+  }, { once: true });
+  frame.append(media);
+
+  const caption = el('span', 'work__caption');
+  const title = el('span', 'work__title');
+  title.textContent = work.title;
+  if (work.url) title.insertAdjacentHTML('beforeend', LINK_ICON);
+  caption.append(title);
+  if (work.note) {
+    const note = el('span', 'work__note');
+    note.textContent = work.note;
+    caption.append(note);
+  }
+
+  box.append(frame, caption);
+  item.append(box);
+  return item;
+}
+
+function renderWorks() {
+  for (const list of document.querySelectorAll('[data-works]')) {
+    const key = list.dataset.works;
+    const works = (WORKS[key] || []).filter((w) => w.title && w.media);
+    if (works.length) {
+      list.replaceChildren(...works.map(workItem));
+    } else if (IS_LOCAL) {
+      list.replaceChildren(...Array.from({ length: EMPTY_SLOTS[key] }, () => {
+        const item = el('li');
+        item.append(emptyWork(`assets/works/${key}/`));
+        return item;
+      }));
+    } else {
+      continue;
+    }
+    list.hidden = false;
+  }
+
+  // Los videos solo se reproducen mientras están a la vista
+  if (reducedMotion.matches) return;
+  const watcher = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (isIntersecting) target.play().catch(() => {});
+      else target.pause();
+    }
+  }, { threshold: 0.35 });
+  document.querySelectorAll('video.work__media').forEach((v) => watcher.observe(v));
+}
+
+/* --------------------------------------------------------------------------
    Inicio
    -------------------------------------------------------------------------- */
 
@@ -632,6 +735,8 @@ document.getElementById('year').textContent = String(new Date().getFullYear());
 bindCardEffects();
 bindInfo();
 flipLetters(document.getElementById('hero'));
+
+renderWorks();
 
 loadProducts().then((list) => {
   products = list;
