@@ -120,7 +120,9 @@ function createWheel(root, items, { nav, reducedMotion, onActive, onPick }) {
     const n = Math.max(count, 5);
     const arc = 2 * Math.PI * W.RING_FILL / n;           // ancho de card / radio
     const outer = Math.hypot(1 + arc / W.RATIO / 2, arc / 2); // esquina más lejana / radio
-    const ringR = (Math.min(w, h) * W.RING_FIT) / outer;
+    // ... y sin tocar la navegación lateral (en vertical, el CSS ya le reserva su riel)
+    const free = narrow.matches ? Infinity : nav.closest('.side').offsetLeft - w / 2 - 16;
+    const ringR = Math.min(Math.min(w, h) * W.RING_FIT, Math.max(free, 90)) / outer;
     const inner = ringR * (1 - arc / W.RATIO / 2);
     size = { ringR, ringScale: (ringR * arc) / cardW, drumR: cardH * W.DRUM, bow: cardH * W.BOW, h };
 
