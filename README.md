@@ -5,7 +5,9 @@ Landing de [intragravity.com](https://intragravity.com). HTML, CSS y JavaScript 
 ```
 index.html               Estructura, metadatos, logo incrustado y los enlaces legales
 styles.css               Estilos
-main.js                  Productos por defecto (PRODUCTS), cards, hero y estrellas
+main.js                  Productos por defecto (PRODUCTS), categorías, texto de las cards, título y estrellas
+wheel.js                 La rueda: geometría, animación y gestos (adaptada de Works Wheel, de ProfitizeBuild)
+content.js               Cards de Servicios y Founder (lo que editas para cambiar textos, metas o cuadros)
 works.js                 Trabajos de cada servicio (lo que editas para agregar uno)
 favicon.svg              Anillo del logo (se adapta a pestañas claras y oscuras)
 og-image.png             Imagen para compartir (1200×630)
@@ -24,7 +26,16 @@ deploy.sh                Publica el sitio
 
 Si cambias `PRODUCTS` en el código cuando el archivo del servidor ya existe, el sitio seguirá mostrando el del servidor. Para volver a lo del código, borra `/var/www/intragravity/html/data/products.json` y ejecuta `./deploy.sh`.
 
-Con menos de 6 productos, los huecos se rellenan con "Próximamente". Con 6 o más, esa card desaparece y la cuadrícula se reacomoda para seguir cabiendo en pantalla.
+Con menos de 6 productos, la rueda termina con una card "Próximamente". El anillo se ajusta solo a cualquier número de cards.
+
+## Servicios y Founder
+
+Se editan en `content.js`. Portadas de 1000 × 690 px. Dos cards de Founder aceptan contenido extra:
+
+- **Bucket List**, en `list`: `{ text: 'Mi meta', done: false }`.
+- **Arte**, en `gallery`: `{ image: 'assets/arte/cuadro.webp', title: 'Obra', author: 'Artista' }`. Con al menos un cuadro aparece el botón "Ver cuadros".
+
+Al cambiar `content.js`, sube el número de `content.js?v=` en `index.html`.
 
 ## Agregar trabajos (renders, websites, lead gen, Google Maps)
 
