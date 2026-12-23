@@ -1,10 +1,11 @@
 /* ==========================================================================
    Intragravity · main.js
    1. Productos (configuración)
-   2. Render de cards
-   3. Efectos de hover / foco (ondas y brillo)
+   2. Texto de la card del frente
+   3. Categorías (la rueda vive en wheel.js; Servicios y Founder, en content.js)
    4. Hero: letras que se voltean
    5. Campo de estrellas (canvas)
+   6. Trabajos de cada servicio (la lista vive en works.js)
    ========================================================================== */
 
 'use strict';
@@ -13,30 +14,24 @@
    1. PRODUCTOS por defecto.
    id: identificador fijo (minúsculas, sin espacios) · name: nombre visible
    url: a dónde lleva la card · image: imagen que cubre la card
-   description y mrr: lo que muestra el botón (i)
+   description y mrr: lo que se lee cuando la card está al frente
    Si en el servidor existe data/products.json,
    esa lista manda sobre esta.
-   Con menos de 6 productos, los huecos se rellenan con "Próximamente".
+   Con menos de 6 productos, la rueda termina con una card "Próximamente".
    -------------------------------------------------------------------------- */
 const PRODUCTS = [
-  { id: 'spark',          name: 'Spark',          url: 'https://spark.intragravity.cyou',         image: 'assets/covers/spark.svg',          description: '', mrr: '' },
-  { id: 'prisma',         name: 'Prisma',         url: 'https://prisma.intragravity.cyou',        image: 'assets/covers/prisma.svg',         description: '', mrr: '' },
-  { id: 'padel-operator', name: 'Padel Operator', url: 'https://padeloperator.intragravity.cyou', image: 'assets/covers/padel-operator.svg', description: '', mrr: '' },
-  { id: 'proximavisita',  name: 'Próxima Visita', url: 'https://proximavisita.com',               image: 'assets/covers/proximavisita.svg',  description: 'Ads + agentes para bienes raíces en México.', mrr: '' },
-  { id: 'shotery',        name: 'Shotery',        url: 'https://shotery.com',                     image: 'assets/covers/shotery.svg',        description: '', mrr: '' },
+  { id: 'spark',          name: 'Spark',          url: 'https://spark.intragravity.cyou',         image: 'assets/covers/spark.svg',          description: 'Booking con IA. Un inventario, un calendario y un agente de atención al cliente. Nunca vuelvas a perder una reservación.', mrr: '0' },
+  { id: 'prisma',         name: 'Prisma',         url: 'https://prisma.intragravity.cyou',        image: 'assets/covers/prisma.svg',         description: 'ERP, POS, CRM y agentes en un mismo lugar. Deja de pagar 15 softwares distintos. Software empresarial totalmente personalizado.', mrr: '0' },
+  { id: 'padel-operator', name: 'Padel Operator', url: 'https://padelize.app', image: 'assets/covers/padel-operator.svg', description: 'Anteriormente llamado Padelize. Plataforma todo en uno para la gestión de tu club, con agentes de IA que captan tus reservas las 24 horas del día.', mrr: '0' },
+  { id: 'proximavisita',  name: 'Próxima Visita', url: 'https://proximavisita.com',               image: 'assets/covers/proximavisita.svg',  description: 'Ads + agentes para bienes raíces en México.', mrr: '0' },
+  { id: 'shotery',        name: 'Shotery',        url: 'https://shotery.com',                     image: 'assets/covers/shotery.svg',        description: 'Plataforma para ideación de contenido corto. Investiga a tu competencia, descubre qué hooks funcionan en tu nicho y crea tus guiones con neurociencia.', mrr: '0' },
 ];
 
 const DATA_URL = 'data/products.json';
 
-const MIN_SLOTS = 6;          // 3 × 2 en desktop
-const CARDS_DELAY = 260;      // ms en que empiezan a entrar las cards
-const CARDS_STAGGER = 80;     // ms entre card y card
+const MIN_SLOTS = 6; // con menos productos se agrega "Próximamente"
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const grid = document.getElementById('product-grid');
-let products = PRODUCTS.map((p) => ({ ...p }));
-
-const INFO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v6M12 7.25h.01"/></svg>';
 
 function el(tag, className) {
   const node = document.createElement(tag);
@@ -58,284 +53,116 @@ async function loadProducts() {
 }
 
 /* --------------------------------------------------------------------------
-   2. Render
+   2. Texto de la card del frente: nombre, descripción, MRR, lista y enlace
    -------------------------------------------------------------------------- */
 
-function productCard({ name, url, image }) {
-  const card = el('a', 'card');
-  card.href = url;
-  // El software se abre en otra pestaña para no perder al visitante de la landing.
-  card.target = '_blank';
-  card.rel = 'noopener noreferrer';
-  card.setAttribute('aria-label', `${name} (se abre en otra pestaña)`);
+const LINK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
 
-  const media = el('span', 'card__media');
-  const fallback = el('span', 'card__fallback');
-  fallback.textContent = name.trim().charAt(0).toUpperCase();
-  fallback.setAttribute('aria-hidden', 'true');
-  fallback.hidden = Boolean(image);
+function textEl(tag, className, text) {
+  const node = el(tag, className);
+  node.textContent = text;
+  return node;
+}
 
-  if (image) {
-    const img = new Image();
-    img.className = 'card__img';
-    img.alt = `Imagen de ${name}`;
-    img.width = 800;
-    img.height = 492;
-    img.decoding = 'async';
-    img.addEventListener('error', () => {
-      img.remove();
-      fallback.hidden = false;
-    }, { once: true });
-    img.src = image;
-    media.append(img);
+function renderDetail(item, detail) {
+  const nodes = [textEl('h3', 'detail__name', item.name)];
+  const description = (item.description || '').trim();
+  nodes.push(textEl('p', 'detail__desc', description || 'Descripción próximamente.'));
+
+  if (item.isProduct) {
+    const mrr = el('p', 'detail__mrr');
+    mrr.append(textEl('span', 'detail__label', 'MRR'), textEl('span', 'detail__value', String(item.mrr ?? '').trim() || '—'));
+    nodes.push(mrr);
   }
-  media.append(fallback);
 
-  const label = el('span', 'card__name');
-  label.textContent = name;
-
-  const fx = el('span', 'card__fx');
-  fx.setAttribute('aria-hidden', 'true');
-  fx.append(el('span', 'card__wave'), el('span', 'card__wave card__wave--echo'));
-
-  card.append(media, label, fx);
-  return card;
-}
-
-function cardButton(kind, label, icon, index) {
-  const button = el('button', `card__btn card__${kind}`);
-  button.type = 'button';
-  button.dataset.index = String(index);
-  button.setAttribute('aria-label', label);
-  button.title = 'Información';
-  button.innerHTML = icon;
-  if (kind === 'info') {
-    button.setAttribute('aria-haspopup', 'dialog');
-    button.setAttribute('aria-controls', 'info');
-    button.setAttribute('aria-expanded', 'false');
-  }
-  return button;
-}
-
-function fillProductItem(item, product, index) {
-  item.replaceChildren(
-    productCard(product),
-    cardButton('info', `Información de ${product.name}`, INFO_ICON, index),
-  );
-}
-
-function comingSoonCard() {
-  const card = el('div', 'card card--soon');
-  const dot = el('span', 'soon__dot');
-  dot.setAttribute('aria-hidden', 'true');
-  const label = el('span', 'soon__label');
-  label.textContent = 'Próximamente';
-  card.append(dot, label);
-  return card;
-}
-
-function renderProducts() {
-  const total = Math.max(products.length, MIN_SLOTS);
-  grid.style.setProperty('--rows-3', String(Math.ceil(total / 3)));
-  grid.style.setProperty('--rows-2', String(Math.ceil(total / 2)));
-
-  const items = [];
-  for (let i = 0; i < total; i++) {
-    const item = el('li', 'grid__item reveal');
-    item.style.setProperty('--delay', `${CARDS_DELAY + i * CARDS_STAGGER}ms`);
-    if (i < products.length) {
-      item.classList.add('is-product');
-      fillProductItem(item, products[i], i);
-    } else {
-      item.append(comingSoonCard());
+  if (item.list && item.list.length) {
+    const list = el('ul', 'detail__list');
+    for (const { text, done } of item.list) {
+      const li = textEl('li', done ? 'is-done' : '', text);
+      if (done) li.append(textEl('span', 'visually-hidden', ' (cumplida)'));
+      list.append(li);
     }
-    items.push(item);
+    nodes.push(list);
   }
-  grid.replaceChildren(...items);
+
+  if (item.gallery && item.gallery.length) {
+    const open = textEl('button', 'detail__link', 'Ver cuadros');
+    open.type = 'button';
+    open.addEventListener('click', () => openGallery(item));
+    nodes.push(open);
+  }
+
+  if (item.url) {
+    const link = textEl('a', 'detail__link', item.cta || `Abrir ${item.name}`);
+    link.href = item.url;
+    if (!item.url.startsWith('mailto:')) {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.insertAdjacentHTML('beforeend', LINK_ICON);
+      link.append(textEl('span', 'visually-hidden', ' (se abre en otra pestaña)'));
+    }
+    nodes.push(link);
+  }
+  detail.replaceChildren(...nodes);
+}
+
+function openGallery({ name, gallery }) {
+  const dialog = document.getElementById('gallery');
+  document.getElementById('gallery-title').textContent = name;
+  dialog.querySelector('.gallery__grid').replaceChildren(...gallery.map(({ image, title, author }) => {
+    const figure = el('figure', 'gallery__item');
+    const img = el('img');
+    img.src = image;
+    img.alt = [title, author].filter(Boolean).join(', ');
+    img.loading = 'lazy';
+    figure.append(img, textEl('figcaption', '', img.alt));
+    return figure;
+  }));
+  dialog.showModal();
 }
 
 /* --------------------------------------------------------------------------
-   3. Ondas y brillo
-   Las coordenadas se pasan en el espacio local de la card (sin el scale del hover).
+   3. Categorías: Software, Servicios y Founder. Cada una es una rueda.
+   Elegir la categoría activa otra vez regresa al anillo.
    -------------------------------------------------------------------------- */
 
-function localPoint(card, clientX, clientY) {
-  const rect = card.getBoundingClientRect();
-  const k = card.offsetWidth / rect.width;
-  return { x: (clientX - rect.left) * k, y: (clientY - rect.top) * k };
+const wheels = {};
+
+function addWheel(id, items) {
+  const root = document.getElementById(id);
+  wheels[id] = createWheel(root, items, { reducedMotion, onActive: renderDetail });
+  if (!root.hidden) wheels[id].start();
 }
 
-function ripple(card, x, y) {
-  if (reducedMotion.matches) return;
-  const w = card.offsetWidth;
-  const h = card.offsetHeight;
-  const r = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+function bindTabs() {
+  const tabs = [...document.querySelectorAll('.tab')];
 
-  card.style.setProperty('--x', `${x}px`);
-  card.style.setProperty('--y', `${y}px`);
-  card.style.setProperty('--r', `${Math.ceil(r)}px`);
+  function select(tab) {
+    const id = tab.getAttribute('aria-controls');
+    if (tab.getAttribute('aria-selected') === 'true') {
+      if (wheels[id]) wheels[id].home();
+      return;
+    }
+    for (const other of tabs) {
+      const on = other === tab;
+      other.setAttribute('aria-selected', String(on));
+      other.tabIndex = on ? 0 : -1;
+      document.getElementById(other.getAttribute('aria-controls')).hidden = !on;
+    }
+    if (wheels[id]) wheels[id].start();
+  }
 
-  // Reinicia la animación aunque siga en curso
-  card.classList.remove('is-waving');
-  void card.offsetWidth;
-  card.classList.add('is-waving');
-}
-
-function bindCardEffects() {
-  const findItem = (target) => target instanceof Element && target.closest('.grid__item.is-product');
-
-  grid.addEventListener('pointerover', (e) => {
-    if (e.pointerType === 'touch') return;
-    const item = findItem(e.target);
-    if (!item || item.contains(e.relatedTarget)) return; // solo al entrar
-    const card = item.querySelector('.card');
-    const p = localPoint(card, e.clientX, e.clientY);
-    card.style.setProperty('--mx', `${p.x}px`);
-    card.style.setProperty('--my', `${p.y}px`);
-    ripple(card, p.x, p.y);
-  });
-
-  // El brillo sigue al cursor; se actualiza como mucho una vez por frame
-  let pending = null;
-  grid.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch') return;
-    const item = findItem(e.target);
-    if (!item) return;
-    const first = pending === null;
-    pending = { card: item.querySelector('.card'), x: e.clientX, y: e.clientY };
-    if (!first) return;
-    requestAnimationFrame(() => {
-      const p = localPoint(pending.card, pending.x, pending.y);
-      pending.card.style.setProperty('--mx', `${p.x}px`);
-      pending.card.style.setProperty('--my', `${p.y}px`);
-      pending = null;
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => select(tab));
+    tab.addEventListener('keydown', (e) => {
+      const move = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!move) return;
+      e.preventDefault();
+      const next = tabs[(i + move + tabs.length) % tabs.length];
+      next.focus();
+      select(next);
     });
   });
-
-  // Teclado: la onda nace en el centro
-  grid.addEventListener('focusin', (e) => {
-    const card = e.target instanceof Element && e.target.closest('.card');
-    if (!card || card.classList.contains('card--soon') || !card.matches(':focus-visible')) return;
-    card.style.setProperty('--mx', '50%');
-    card.style.setProperty('--my', '50%');
-    ripple(card, card.offsetWidth / 2, card.offsetHeight / 2);
-  });
-
-  grid.addEventListener('animationend', (e) => {
-    if (e.target.classList.contains('card__wave--echo')) {
-      e.target.closest('.card').classList.remove('is-waving');
-    }
-  });
-
-  grid.addEventListener('click', (e) => {
-    const button = e.target instanceof Element && e.target.closest('.card__btn');
-    if (!button) return;
-    const index = Number(button.dataset.index);
-    toggleInfo(index);
-  });
-}
-
-/* --------------------------------------------------------------------------
-   Información (i): descripción breve y MRR, sobre la propia card.
-   En cards angostas (móvil) el panel se ensancha para que el texto se lea bien.
-   -------------------------------------------------------------------------- */
-
-const info = {
-  panel: document.getElementById('info'),
-  close: document.getElementById('info-close'),
-  title: document.getElementById('info-title'),
-  desc: document.getElementById('info-desc'),
-  mrr: document.getElementById('info-mrr'),
-  index: -1,
-};
-
-const MIN_INFO_WIDTH = 270;
-
-function infoItem() {
-  return grid.children[info.index];
-}
-
-function placeInfo() {
-  const item = infoItem();
-  if (!item) return;
-  const card = item.querySelector('.card');
-  const rect = card.getBoundingClientRect();
-  // Tamaño final de la card (con el zoom de 1.04 aunque la transición siga en curso)
-  const k = reducedMotion.matches ? 1 : 1.04;
-  const w = card.offsetWidth * k;
-  const h = card.offsetHeight * k;
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
-  const vw = document.documentElement.clientWidth;
-  const vh = window.innerHeight;
-
-  const width = Math.min(Math.max(w, MIN_INFO_WIDTH), vw - 16);
-  info.panel.style.width = `${width}px`;
-  info.panel.style.minHeight = `${h}px`;
-  const left = Math.min(Math.max(cx - width / 2, 8), vw - width - 8);
-  const top = Math.min(Math.max(cy - h / 2, 8), Math.max(8, vh - info.panel.offsetHeight - 8));
-  info.panel.style.left = `${left}px`;
-  info.panel.style.top = `${top}px`;
-}
-
-function openInfo(index) {
-  const product = products[index];
-  if (!product) return;
-  closeInfo(false);
-  info.index = index;
-
-  info.title.textContent = product.name;
-  const description = (product.description || '').trim();
-  info.desc.textContent = description || 'Descripción próximamente.';
-  info.desc.classList.toggle('is-empty', !description);
-  info.mrr.textContent = (product.mrr || '').trim() || '—';
-
-  const item = infoItem();
-  item.classList.add('is-info-open');
-  item.querySelector('.card__info').setAttribute('aria-expanded', 'true');
-  info.panel.hidden = false;
-  placeInfo();
-  info.close.focus({ preventScroll: true });
-}
-
-function closeInfo(returnFocus = true) {
-  if (info.index < 0) return;
-  const item = infoItem();
-  const button = item && item.querySelector('.card__info');
-  if (item) item.classList.remove('is-info-open');
-  if (button) button.setAttribute('aria-expanded', 'false');
-  info.panel.hidden = true;
-  info.index = -1;
-  if (returnFocus && button) button.focus({ preventScroll: true });
-}
-
-function toggleInfo(index) {
-  if (info.index === index) closeInfo();
-  else openInfo(index);
-}
-
-function bindInfo() {
-  info.close.addEventListener('click', () => closeInfo());
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && info.index >= 0) closeInfo();
-  });
-
-  // Clic fuera del panel: se cierra (el clic en otra (i) abre la suya)
-  document.addEventListener('pointerdown', (e) => {
-    if (info.index < 0 || !(e.target instanceof Element)) return;
-    if (info.panel.contains(e.target) || e.target.closest('.card__info')) return;
-    closeInfo(false);
-  });
-
-  // Si el foco sale del panel con el teclado, también se cierra
-  info.panel.addEventListener('focusout', (e) => {
-    const next = e.relatedTarget;
-    if (next instanceof Element && !info.panel.contains(next) && !next.closest('.card__info')) closeInfo(false);
-  });
-
-  window.addEventListener('resize', placeInfo);
-  window.addEventListener('scroll', placeInfo, { passive: true });
 }
 
 /* --------------------------------------------------------------------------
@@ -390,7 +217,7 @@ function flipLetters(title) {
   }
 
   function tick() {
-    if (!reducedMotion.matches && !document.hidden) {
+    if (!reducedMotion.matches && !document.hidden && title.checkVisibility({ visibilityProperty: true })) {
       chars ??= splitHero(title);
       flipOne();
     }
@@ -625,17 +452,124 @@ function starfield(canvas) {
 }
 
 /* --------------------------------------------------------------------------
+   6. Trabajos de cada servicio
+   -------------------------------------------------------------------------- */
+
+const IS_LOCAL = ['', 'localhost', '127.0.0.1'].includes(location.hostname);
+const EMPTY_SLOTS = { renders: 3, websites: 2, leads: 3, maps: 2 };
+
+function emptyWork(text) {
+  const frame = el('span', 'work__frame work__frame--empty');
+  frame.textContent = text;
+  return frame;
+}
+
+function workMedia({ title, media }) {
+  if (/\.(mp4|webm)$/i.test(media)) {
+    const video = el('video', 'work__media');
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = 'metadata';
+    video.controls = reducedMotion.matches; // sin reproducción automática, la persona decide
+    video.setAttribute('aria-label', title);
+    video.src = media;
+    return video;
+  }
+  const img = el('img', 'work__media');
+  img.alt = title;
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.src = media;
+  return img;
+}
+
+function workItem(work) {
+  const item = el('li');
+  const box = el(work.url ? 'a' : 'div', 'work');
+  if (work.url) {
+    box.href = work.url;
+    box.target = '_blank';
+    box.rel = 'noopener noreferrer';
+    box.setAttribute('aria-label', `${work.title} (se abre en otra pestaña)`);
+  }
+
+  const frame = el('span', 'work__frame');
+  const media = workMedia(work);
+  media.addEventListener('error', () => {
+    if (IS_LOCAL) {
+      frame.replaceWith(emptyWork(`No se encontró ${work.media}`));
+      return;
+    }
+    const list = item.parentElement;
+    item.remove();
+    if (list && !list.children.length) list.hidden = true;
+  }, { once: true });
+  frame.append(media);
+
+  const caption = el('span', 'work__caption');
+  const title = el('span', 'work__title');
+  title.textContent = work.title;
+  if (work.url) title.insertAdjacentHTML('beforeend', LINK_ICON);
+  caption.append(title);
+  if (work.note) {
+    const note = el('span', 'work__note');
+    note.textContent = work.note;
+    caption.append(note);
+  }
+
+  box.append(frame, caption);
+  item.append(box);
+  return item;
+}
+
+function renderWorks() {
+  for (const list of document.querySelectorAll('[data-works]')) {
+    const key = list.dataset.works;
+    const works = (WORKS[key] || []).filter((w) => w.title && w.media);
+    if (works.length) {
+      list.replaceChildren(...works.map(workItem));
+    } else if (IS_LOCAL) {
+      list.replaceChildren(...Array.from({ length: EMPTY_SLOTS[key] }, () => {
+        const item = el('li');
+        item.append(emptyWork(`assets/works/${key}/`));
+        return item;
+      }));
+    } else {
+      continue;
+    }
+    list.hidden = false;
+  }
+
+  // Los videos solo se reproducen mientras están a la vista
+  if (reducedMotion.matches) return;
+  const watcher = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (isIntersecting) target.play().catch(() => {});
+      else target.pause();
+    }
+  }, { threshold: 0.35 });
+  document.querySelectorAll('video.work__media').forEach((v) => watcher.observe(v));
+}
+
+/* --------------------------------------------------------------------------
    Inicio
    -------------------------------------------------------------------------- */
 
 document.getElementById('year').textContent = String(new Date().getFullYear());
-bindCardEffects();
-bindInfo();
-flipLetters(document.getElementById('hero'));
+bindTabs();
+addWheel('soluciones', SERVICES);
+addWheel('founder', FOUNDER);
+document.querySelectorAll('.hero').forEach(flipLetters);
+
+renderWorks();
 
 loadProducts().then((list) => {
-  products = list;
-  renderProducts();
+  const items = list.map((p) => ({ ...p, isProduct: true }));
+  if (items.length < MIN_SLOTS) {
+    items.push({ name: 'Próximamente', description: 'El siguiente producto de la fábrica.', soon: true });
+  }
+  addWheel('software', items);
 });
 
 // El fondo arranca cuando la página ya cargó, para no competir con el contenido
