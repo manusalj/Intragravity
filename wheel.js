@@ -1,12 +1,11 @@
 /* ==========================================================================
    Intragravity · wheel.js
-   Rueda de cards. Adaptación a JavaScript puro de "Works Wheel" (ProfitizeBuild).
+   Ruedas de cards. Adaptación a JavaScript puro de "Works Wheel" (ProfitizeBuild).
 
-   Todo es un solo número, turn: 0 es el anillo con el título al centro, 1 es el
-   tambor con la primera card al frente, y cada entero después es una card más.
-   Una pasada por cuadro acerca turn al objetivo; con la rueda quieta, el bucle duerme.
-   Gira con el scroll, arrastrando en vertical, con ↑ ↓ Inicio Fin y desde la lista.
-   En los extremos el scroll vuelve a la página.
+   createWheel  una rueda. Su estado es un número, turn: 0 es el anillo con el título
+                al centro, 1 es la primera card al frente, y cada entero, una card más.
+   createRide   encadena las ruedas con el scroll normal de la página: al terminar una,
+                se pliega hacia el centro y de ahí mismo nace la siguiente.
    ========================================================================== */
 
 'use strict';
@@ -20,42 +19,40 @@ const WHEEL = {
   DRUM: 2.22,          // radio del tambor, en altos de card
   LENS: 2.7,           // distancia de la perspectiva
   BOW: 1.82,           // arco que lleva a las vecinas hacia la izquierda
-  RING_FIT: 0.47,      // radio exterior del anillo, en relación con el lado menor
+  RING_FIT: 0.44,      // radio exterior del anillo, en relación con el lado menor
   RING_FILL: 0.82,     // cuánto del círculo ocupan las cards
   CULL: 1.6,           // cards visibles a cada lado del frente
-  UNITS: 900,          // px de scroll por card
+  SCROLL: 460,         // px de scroll por card
   DRAG_SHARE: 0.45,    // arrastre por card, en altos de rueda
   SETTLE: 140,         // ms de silencio antes de asentarse
   EASE: 0.12,
-  ENTER: 1100,         // ms de la entrada del anillo
+  ENTER: 1100,         // ms de la entrada del primer anillo
+  PASS: 1150,          // ms mínimos de la transición entre ruedas
+  FOLD_SPIN: 150,      // grados que gira una rueda al plegarse
 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => t * t * (3 - 2 * t);
 
 /**
  * root: elemento .wheel con .wheel__stage, .wheel__drum, .wheel__center, .wheel__detail y .wheel__index
+ * nav: lista lateral de la categoría · onPick(turn): se eligió una card
  * items: [{ name, image, url, soon }] · onActive(item, detail): pinta el texto de la card del frente
  */
-function createWheel(root, items, { reducedMotion, onActive }) {
+function createWheel(root, items, { nav, reducedMotion, onActive, onPick }) {
   const stage = root.querySelector('.wheel__stage');
   const drum = root.querySelector('.wheel__drum');
   const center = root.querySelector('.wheel__center');
   const title = center.querySelector('.hero');
   const detail = root.querySelector('.wheel__detail');
   const index = root.querySelector('.wheel__index');
-  const narrow = window.matchMedia('(max-width: 860px)');
+  const narrow = window.matchMedia('(max-width: 860px) and (orientation: portrait)');
   const count = items.length;
-  const end = count; // última posición de turn
 
   let turn = 0;
-  let target = 0;
   let active = -1;
   let size = null;
-  let frame = 0;
-  let then = 0;
-  let enterAt = -1; // -1: sin entrada en curso
-  let enter = 0;    // 1 = empieza a entrar, 0 = en su lugar
 
   const cards = items.map((item, i) => {
     const card = el(item.url ? 'a' : 'div', 'wcard');
@@ -93,20 +90,23 @@ function createWheel(root, items, { reducedMotion, onActive }) {
     }
     card.append(face);
     card.addEventListener('click', (e) => {
-      if (Math.round(target) === i + 1) return; // al frente: se sigue el enlace
+      if (active === i) return; // al frente: se sigue el enlace
       e.preventDefault();
-      to(i + 1);
+      onPick(i + 1);
     });
     drum.append(card);
 
-    const li = el('li');
-    const button = el('button');
-    button.type = 'button';
-    button.textContent = item.name;
-    button.addEventListener('click', () => to(i + 1));
-    li.append(button);
-    index.append(li);
-    return { card, face, button };
+    const buttons = [index, nav].map((list) => {
+      const li = el('li');
+      const button = el('button');
+      button.type = 'button';
+      button.textContent = item.name;
+      button.addEventListener('click', () => onPick(i + 1));
+      li.append(button);
+      list.append(li);
+      return button;
+    });
+    return { card, face, buttons };
   });
 
   function measure() {
@@ -133,12 +133,22 @@ function createWheel(root, items, { reducedMotion, onActive }) {
     stage.style.perspective = `${cardH * W.LENS}px`;
   }
 
-  function paint() {
+  /**
+   * fold: 0 = rueda en su lugar, 1 = plegada en el centro · dir: sentido del giro al plegarse
+   * intro: primera entrada, con el título siempre a la vista
+   */
+  function paint(next, fold = 0, dir = 1, intro = false) {
+    turn = next;
+    if (!size) return;
     const { ringR, ringScale, drumR, bow } = size;
-    const m = clamp(turn, 0, 1);
+    const still = reducedMotion.matches; // sin movimiento, la transición es solo un fundido
+    const k = still ? 0 : smooth(fold);
+    const opened = clamp(turn, 0, 1);
+    const m = still ? opened : opened * (1 - smooth(clamp(fold * 1.5, 0, 1)));
     const pos = Math.max(0, turn - 1);
-    const spin = enter * -70;
-    const radius = ringR * (1 - enter * 0.3);
+    const spin = k * dir * WHEEL.FOLD_SPIN;
+    const radius = ringR * (1 - k);
+    const fade = 1 - clamp((fold - 0.6) / 0.4, 0, 1);
 
     drum.style.transform = `translateZ(${-m * drumR}px)`;
     cards.forEach(({ card, face }, i) => {
@@ -146,22 +156,25 @@ function createWheel(root, items, { reducedMotion, onActive }) {
       const deg = d * WHEEL.STEP;
       const shift = -bow * (1 - Math.cos((deg * Math.PI) / 180));
       card.style.transform =
-        `translateX(${m * shift}px) rotateZ(${(1 - m) * (d * (360 / count) + spin)}deg)` +
+        `translateX(${m * shift}px) rotateZ(${(1 - m) * (d * (360 / count)) + spin}deg)` +
         ` translateY(${-(1 - m) * radius}px) rotateX(${m * deg}deg) translateZ(${m * drumR}px)`;
-      const hidden = m > 0.5 && Math.abs(d) > WHEEL.CULL;
-      card.style.opacity = hidden ? '0' : String(1 - enter);
-      card.style.visibility = hidden ? 'hidden' : '';
+      const opacity = fade * (Math.abs(d) > WHEEL.CULL ? clamp(1 - m * 2, 0, 1) : 1);
+      card.style.opacity = String(opacity);
+      card.style.visibility = opacity ? '' : 'hidden';
       card.style.zIndex = String(Math.round(100 - Math.abs(d) * 2));
-      face.style.transform = `scale(${lerp(ringScale, 1, m)})`;
+      face.style.transform = `scale(${lerp(ringScale, 1, m) * (1 - k * 0.8)})`;
     });
 
-    const open = m > 0.5;
-    center.style.opacity = String(clamp(1 - m * 1.6, 0, 1));
+    const open = opened > 0.5;
+    const titleFade = intro ? 1 : clamp(1 - fold * 2.5, 0, 1);
+    center.style.opacity = String(clamp(1 - opened * 1.6, 0, 1) * titleFade);
+    center.style.scale = String(intro || still ? 1 : 1 - k * 0.3);
     center.style.visibility = open ? 'hidden' : '';
-    // El texto se desvanece entre una card y la siguiente
-    detail.style.opacity = String(open ? clamp(1 - Math.abs(pos - Math.round(pos)) * 2.6, 0, 1) * clamp(m * 2 - 1, 0, 1) : 0);
+    // El texto se desvanece entre una card y la siguiente, y al empezar a plegarse
+    detail.style.opacity = String(open ? clamp(1 - Math.abs(pos - Math.round(pos)) * 2.6, 0, 1) * clamp(opened * 2 - 1, 0, 1) * clamp(1 - fold * 4, 0, 1) : 0);
     detail.style.visibility = open ? '' : 'hidden';
     root.classList.toggle('is-open', open);
+    root.classList.toggle('is-folding', fold > 0.05 && !intro);
 
     setActive(open ? clamp(Math.round(pos), 0, count - 1) : -1);
   }
@@ -169,10 +182,12 @@ function createWheel(root, items, { reducedMotion, onActive }) {
   function setActive(next) {
     if (next === active) return;
     active = next;
-    cards.forEach(({ card, button }, i) => {
+    cards.forEach(({ card, buttons }, i) => {
       card.setAttribute('aria-selected', String(i === active));
-      if (i === active) button.setAttribute('aria-current', 'true');
-      else button.removeAttribute('aria-current');
+      for (const button of buttons) {
+        if (i === active) button.setAttribute('aria-current', 'true');
+        else button.removeAttribute('aria-current');
+      }
     });
     if (active < 0) {
       stage.removeAttribute('aria-activedescendant');
@@ -182,22 +197,141 @@ function createWheel(root, items, { reducedMotion, onActive }) {
     onActive(items[active], detail);
   }
 
+  stage.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && active >= 0) cards[active].card.click();
+  });
+
+  return {
+    root,
+    stage,
+    count,
+    measure,
+    paint,
+    get turn() { return turn; },
+    show(on) {
+      root.classList.toggle('is-shown', on);
+      root.inert = !on;
+    },
+  };
+}
+
+/**
+ * Recorrido continuo. pos es la posición en toda la página: cada rueda ocupa sus cards
+ * y entre una y otra hay un tramo de 1 para la transición.
+ * track: elemento alto que da el scroll · onWheel(i): cambió la rueda a la vista
+ * onPull(0..1): fuerza de la transición, para el destello y las estrellas
+ */
+function createRide(track, wheels, { reducedMotion, onWheel, onPull }) {
+  const starts = [];
+  let total = 0;
+  for (const w of wheels) {
+    starts.push(total);
+    total += w.count + 1;
+  }
+  const end = total - 1; // la última rueda no tiene transición de salida
+  track.style.setProperty('--ride', `${end * WHEEL.SCROLL}px`);
+
+  let pos = 0;
+  let target = 0;
+  let settled = 0;  // última parada
+  let shown = -1;
+  let frame = 0;
+  let then = 0;
+  let jump = null;  // salto directo entre ruedas lejanas: { a, turnA, b, turnB, start }
+  let introAt = -1;
+  let held = false; // dedo o mouse sosteniendo la página
+  let timer = 0;
+
+  const last = wheels.length - 1;
+  function locate(p) {
+    let i = last;
+    while (i > 0 && p < starts[i]) i -= 1;
+    const local = p - starts[i];
+    const { count } = wheels[i];
+    return local > count ? { i, turn: count, pass: local - count } : { i, turn: local, pass: 0 };
+  }
+  const wheelAt = (p) => {
+    const { i, pass } = locate(p);
+    return pass > 0.5 ? i + 1 : i;
+  };
+
+  function show(...visible) {
+    wheels.forEach((w, i) => w.show(visible.includes(i)));
+  }
+
+  function setWheel(i) {
+    if (i === shown) return;
+    shown = i;
+    onWheel(i);
+  }
+
+  // Primera mitad: a se pliega. Segunda: b nace del mismo punto, girando en el mismo sentido.
+  function paintPass(a, turnA, b, turnB, t) {
+    const dir = b > a ? 1 : -1;
+    show(a, b);
+    wheels[a].paint(turnA, clamp(t / 0.54, 0, 1), dir);
+    wheels[b].paint(turnB, 1 - clamp((t - 0.46) / 0.54, 0, 1), -dir);
+    onPull(reducedMotion.matches ? 0 : Math.sin(Math.PI * t) ** 2, t);
+    setWheel(t < 0.5 ? a : b);
+  }
+
+  function paint(now) {
+    if (jump) {
+      paintPass(jump.a, jump.turnA, jump.b, jump.turnB, clamp((now - jump.start) / WHEEL.PASS, 0, 1));
+      return;
+    }
+    const { i, turn, pass } = locate(pos);
+    if (pass) {
+      paintPass(i, turn, i + 1, 0, pass);
+      return;
+    }
+    let fold = 0;
+    if (introAt >= 0) {
+      const p = clamp((now - introAt) / WHEEL.ENTER, 0, 1);
+      fold = (1 - p) ** 3 * 0.9;
+      if (p === 1) introAt = -1;
+    }
+    show(i);
+    wheels[i].paint(turn, fold, -1, fold > 0);
+    onPull(0, 0);
+    setWheel(i);
+  }
+
+  function advance(now, dt) {
+    if (jump) {
+      if (now - jump.start < WHEEL.PASS) return;
+      pos = starts[jump.b] + jump.turnB;
+      jump = null;
+    }
+    const gap = target - pos;
+    if (reducedMotion.matches || Math.abs(gap) < 0.0005) {
+      pos = target;
+      return;
+    }
+    const dir = Math.sign(gap);
+    const ahead = locate(pos + dir * 1e-4);
+    const a = wheelAt(pos);
+    const b = wheelAt(target);
+    if (!ahead.pass && a !== b && Math.abs(gap) > 2.5) {
+      const local = Math.round(clamp(target - starts[b], 0, wheels[b].count));
+      jump = { a, turnA: clamp(pos - starts[a], 0, wheels[a].count), b, turnB: local, start: now };
+      return;
+    }
+    let move = Math.abs(gap) * (1 - (1 - WHEEL.EASE) ** (dt * 60));
+    if (ahead.pass) move = Math.min(move, (dt * 1000) / WHEEL.PASS);
+    // No se salta la frontera de la transición: ahí cambia la velocidad
+    const base = starts[ahead.i] + (ahead.pass ? wheels[ahead.i].count : 0);
+    const edge = dir > 0 ? base + (ahead.pass ? 1 : wheels[ahead.i].count) : base;
+    pos += dir * Math.min(move, Math.max(Math.abs(edge - pos), 1e-4));
+  }
+
   function step(now) {
     frame = 0;
-    if (!size) return;
     const dt = then ? Math.min((now - then) / 1000, 0.1) : 1 / 60;
     then = now;
-    const gap = target - turn;
-    if (Math.abs(gap) < 0.0005) turn = target;
-    else turn += gap * (reducedMotion.matches ? 1 : 1 - Math.pow(1 - WHEEL.EASE, dt * 60));
-
-    if (enterAt >= 0) {
-      const p = clamp((now - enterAt) / WHEEL.ENTER, 0, 1);
-      enter = Math.pow(1 - p, 4);
-      if (p === 1) { enterAt = -1; enter = 0; }
-    }
-    paint();
-    if (turn !== target || enterAt >= 0) wake();
+    advance(now, dt);
+    paint(now);
+    if (pos !== target || jump || introAt >= 0) wake();
     else then = 0;
   }
 
@@ -205,112 +339,122 @@ function createWheel(root, items, { reducedMotion, onActive }) {
     if (!frame) frame = requestAnimationFrame(step);
   }
 
-  function to(next) {
-    target = clamp(next, 0, end);
+  /* --- Scroll: la posición de la página es el objetivo; al quedarse quieta, se asienta --- */
+
+  const top = () => track.getBoundingClientRect().top + window.scrollY;
+  const scrollFor = (p) => top() + p * WHEEL.SCROLL;
+
+  function go(stop) {
+    settled = target = clamp(stop, 0, end);
+    clearTimeout(timer);
+    window.scrollTo({ top: scrollFor(target), behavior: 'instant' });
     wake();
   }
 
-  /** Al soltar: se asienta en una card, al menos una más adelante en el sentido del gesto. */
-  function settle(from, min) {
-    const moved = target - from;
-    const near = Math.round(target);
-    if (moved > min) to(Math.max(near, from + 1));
-    else if (moved < -min) to(Math.min(near, from - 1));
-    else to(near);
-  }
-
-  // Scroll: solo se retiene con la rueda a la vista y mientras todavía tenga a dónde girar
-  let settling = 0;
-  let from = null;
-  stage.addEventListener('wheel', (e) => {
-    if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    const rect = stage.getBoundingClientRect();
-    if (rect.top < -8 || rect.bottom > window.innerHeight + 8) return;
-    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * size.h : e.deltaY;
-    if ((dy > 0 && target >= end) || (dy < 0 && target <= 0) || !dy) return;
-    e.preventDefault();
-    if (from === null) from = Math.round(target);
-    to(target + dy / WHEEL.UNITS);
-    clearTimeout(settling);
-    settling = setTimeout(() => {
-      const start = from;
-      from = null;
-      settle(start, 0.04);
-    }, WHEEL.SETTLE);
-  }, { passive: false });
-
-  // Arrastre (mouse o dedo)
-  let drag = null;
-  let dragged = false;
-  stage.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    dragged = false;
-    drag = {
-      id: e.pointerId, y: e.clientY, start: e.clientY, from: Math.round(target), moved: false,
-      px: Math.max(stage.getBoundingClientRect().height * WHEEL.DRAG_SHARE, 1),
-    };
-  });
-  stage.addEventListener('pointermove', (e) => {
-    if (!drag || drag.id !== e.pointerId) return;
-    if (!drag.moved) {
-      if (Math.abs(e.clientY - drag.start) < 4) return;
-      drag.moved = true;
-      dragged = true;
-      stage.setPointerCapture(e.pointerId);
+  function settle() {
+    if (held) return;
+    const raw = (window.scrollY - top()) / WHEEL.SCROLL;
+    if (raw > end) { settled = target = end; return; } // en el pie de página no se corrige
+    // Al menos una parada más en el sentido del gesto
+    const moved = raw - settled;
+    const near = Math.round(raw);
+    let stop = near;
+    if (moved > 0.04) stop = Math.max(near, settled + 1);
+    else if (moved < -0.04) stop = Math.min(near, settled - 1);
+    settled = target = clamp(stop, 0, end);
+    if (Math.abs(window.scrollY - scrollFor(target)) > 1) {
+      window.scrollTo({ top: scrollFor(target), behavior: 'instant' });
     }
-    to(target + (drag.y - e.clientY) / drag.px);
-    drag.y = e.clientY;
-  });
-  stage.addEventListener('pointerup', (e) => {
-    if (!drag || drag.id !== e.pointerId) return;
-    const d = drag;
-    drag = null;
-    if (!d.moved) return;
-    settle(d.from, 0.1);
-    setTimeout(() => { dragged = false; }, 0);
-  });
-  stage.addEventListener('pointercancel', () => {
-    if (drag && drag.moved) to(Math.round(target));
-    drag = null;
-    dragged = false;
-  });
-  stage.addEventListener('click', (e) => {
-    if (!dragged) return;
-    dragged = false;
-    e.preventDefault();
-    e.stopPropagation();
-  }, true);
-
-  stage.addEventListener('keydown', (e) => {
-    const at = Math.round(target);
-    if (e.key === 'ArrowDown') to(at + 1);
-    else if (e.key === 'ArrowUp') to(at - 1);
-    else if (e.key === 'Home' || e.key === 'Escape') to(0);
-    else if (e.key === 'End') to(end);
-    else if (e.key === 'Enter' && at >= 1) cards[at - 1].card.click();
-    else return;
-    e.preventDefault();
-  });
-
-  function resize() {
-    measure();
-    if (size) paint();
+    wake();
   }
-  new ResizeObserver(resize).observe(stage);
+
+  function settleSoon() {
+    clearTimeout(timer);
+    timer = setTimeout(settle, WHEEL.SETTLE);
+  }
+
+  window.addEventListener('scroll', () => {
+    target = clamp((window.scrollY - top()) / WHEEL.SCROLL, 0, end);
+    wake();
+    settleSoon();
+  }, { passive: true });
+
+  window.addEventListener('touchstart', () => { held = true; }, { passive: true });
+  for (const type of ['touchend', 'touchcancel']) {
+    window.addEventListener(type, (e) => {
+      held = e.touches.length > 0;
+      if (!held) settleSoon();
+    }, { passive: true });
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
+    const move = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[e.key];
+    if (move) {
+      const inFooter = window.scrollY > scrollFor(end) + 1;
+      if (inFooter || settled + move > end || settled + move < 0) return; // el resto es de la página
+      e.preventDefault();
+      go(settled + move);
+    } else if (e.key === 'Escape') {
+      go(starts[wheelAt(target)]);
+    }
+  });
+
+  // Arrastre con el mouse; con el dedo basta el scroll de la página
+  for (const { stage } of wheels) {
+    let drag = null;
+    let dragged = false;
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.pointerType === 'touch') return;
+      dragged = false;
+      drag = { id: e.pointerId, start: e.clientY, scroll: window.scrollY, moved: false };
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      if (!drag.moved) {
+        if (Math.abs(e.clientY - drag.start) < 4) return;
+        drag.moved = dragged = held = true;
+        stage.setPointerCapture(e.pointerId);
+      }
+      const share = WHEEL.SCROLL / Math.max(stage.clientHeight * WHEEL.DRAG_SHARE, 1);
+      window.scrollTo({ top: drag.scroll + (drag.start - e.clientY) * share, behavior: 'instant' });
+    });
+    const release = () => {
+      if (!drag) return;
+      const { moved } = drag;
+      drag = null;
+      if (!moved) return;
+      held = false;
+      settleSoon();
+      setTimeout(() => { dragged = false; }, 0);
+    };
+    stage.addEventListener('pointerup', release);
+    stage.addEventListener('pointercancel', release);
+    stage.addEventListener('lostpointercapture', release);
+    stage.addEventListener('click', (e) => {
+      if (!dragged) return;
+      dragged = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+  }
+
+  new ResizeObserver(() => {
+    for (const w of wheels) w.measure();
+    paint(performance.now());
+  }).observe(track.firstElementChild);
 
   return {
-    /** Muestra el anillo desde el principio, con su giro de entrada. */
-    start() {
-      turn = target = 0;
-      then = 0;
-      if (!reducedMotion.matches) {
-        enter = 1;
-        enterAt = performance.now();
-      }
-      resize();
+    /** Lleva a una rueda (turn 0 = su anillo). */
+    open: (i, turn = 0) => go(starts[i] + turn),
+    /** Primera pintada; en la primera rueda, el anillo entra girando. */
+    start(i = 0) {
+      for (const w of wheels) w.measure();
+      go(starts[i]);
+      pos = target;
+      if (i === 0 && !reducedMotion.matches) introAt = performance.now();
+      paint(performance.now());
       wake();
     },
-    home: () => to(0),
-    get atHome() { return target === 0; },
   };
 }

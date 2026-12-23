@@ -2,10 +2,9 @@
    Intragravity · main.js
    1. Productos (configuración)
    2. Texto de la card del frente
-   3. Categorías (la rueda vive en wheel.js; Servicios y Founder, en content.js)
+   3. Recorrido por las tres ruedas (viven en wheel.js; Servicios y Founder, en content.js)
    4. Hero: letras que se voltean
    5. Campo de estrellas (canvas)
-   6. Trabajos de cada servicio (la lista vive en works.js)
    ========================================================================== */
 
 'use strict';
@@ -122,47 +121,57 @@ function openGallery({ name, gallery }) {
 }
 
 /* --------------------------------------------------------------------------
-   3. Categorías: Software, Servicios y Founder. Cada una es una rueda.
-   Elegir la categoría activa otra vez regresa al anillo.
+   3. Recorrido: Software, Servicios y Founder, una rueda tras otra con el scroll.
+   La navegación lateral despliega las cards de la rueda a la vista.
    -------------------------------------------------------------------------- */
 
-const wheels = {};
+let gravity = 0; // 0..1: cuánto jala el centro a las estrellas durante una transición
 
-function addWheel(id, items) {
-  const root = document.getElementById(id);
-  wheels[id] = createWheel(root, items, { reducedMotion, onActive: renderDetail });
-  if (!root.hidden) wheels[id].start();
-}
+function startRide(lists) {
+  const links = [...document.querySelectorAll('.side__link')];
+  const pulse = document.querySelector('.pulse');
+  let ride = null;
 
-function bindTabs() {
-  const tabs = [...document.querySelectorAll('.tab')];
+  const wheels = lists.map((items, i) => createWheel(document.getElementById(`rueda-${links[i].hash.slice(1)}`), items, {
+    nav: links[i].parentElement.querySelector('.side__list'),
+    reducedMotion,
+    onActive: renderDetail,
+    onPick: (turn) => ride.open(i, turn),
+  }));
 
-  function select(tab) {
-    const id = tab.getAttribute('aria-controls');
-    if (tab.getAttribute('aria-selected') === 'true') {
-      if (wheels[id]) wheels[id].home();
-      return;
-    }
-    for (const other of tabs) {
-      const on = other === tab;
-      other.setAttribute('aria-selected', String(on));
-      other.tabIndex = on ? 0 : -1;
-      document.getElementById(other.getAttribute('aria-controls')).hidden = !on;
-    }
-    if (wheels[id]) wheels[id].start();
-  }
-
-  tabs.forEach((tab, i) => {
-    tab.addEventListener('click', () => select(tab));
-    tab.addEventListener('keydown', (e) => {
-      const move = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-      if (!move) return;
-      e.preventDefault();
-      const next = tabs[(i + move + tabs.length) % tabs.length];
-      next.focus();
-      select(next);
-    });
+  ride = createRide(document.getElementById('ride'), wheels, {
+    reducedMotion,
+    onWheel(current) {
+      links.forEach((link, i) => {
+        if (i === current) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+        link.parentElement.querySelector('.side__list').inert = i !== current;
+      });
+    },
+    onPull(pull, t) {
+      gravity = pull;
+      pulse.style.setProperty('--pull', pull.toFixed(3));
+      pulse.style.setProperty('--t', t.toFixed(3));
+    },
   });
+
+  // El destello sale del centro de la rueda, que en pantallas angostas no es el de la pantalla
+  const { stage } = wheels[0];
+  new ResizeObserver(() => {
+    const box = stage.getBoundingClientRect();
+    const screen = pulse.parentElement.getBoundingClientRect();
+    pulse.style.left = `${box.left - screen.left + box.width / 2}px`;
+    pulse.style.top = `${box.top - screen.top + box.height / 2}px`;
+  }).observe(stage);
+
+  links.forEach((link, i) => link.addEventListener('click', (e) => {
+    e.preventDefault();
+    ride.open(i);
+  }));
+
+  // El alto de la página depende de las cards: la posición guardada no sirve al recargar
+  history.scrollRestoration = 'manual';
+  ride.start(Math.max(0, links.findIndex((link) => link.hash === location.hash)));
 }
 
 /* --------------------------------------------------------------------------
@@ -395,7 +404,8 @@ function starfield(canvas) {
       const k = PARALLAX * (0.25 + 0.75 * s.depth);
       ctx.globalAlpha = Math.max(0, Math.min(1, a));
       ctx.beginPath();
-      ctx.arc(s.x + pointer.x * k, s.y + pointer.y * k, s.r, 0, Math.PI * 2);
+      const near = 1 - gravity * (0.2 + 0.4 * s.depth); // entre ruedas, todo cae un poco hacia el centro
+      ctx.arc(w / 2 + (s.x - w / 2) * near + pointer.x * k, h / 2 + (s.y - h / 2) * near + pointer.y * k, s.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -452,124 +462,18 @@ function starfield(canvas) {
 }
 
 /* --------------------------------------------------------------------------
-   6. Trabajos de cada servicio
-   -------------------------------------------------------------------------- */
-
-const IS_LOCAL = ['', 'localhost', '127.0.0.1'].includes(location.hostname);
-const EMPTY_SLOTS = { renders: 3, websites: 2, leads: 3, maps: 2 };
-
-function emptyWork(text) {
-  const frame = el('span', 'work__frame work__frame--empty');
-  frame.textContent = text;
-  return frame;
-}
-
-function workMedia({ title, media }) {
-  if (/\.(mp4|webm)$/i.test(media)) {
-    const video = el('video', 'work__media');
-    video.muted = true;
-    video.loop = true;
-    video.playsInline = true;
-    video.preload = 'metadata';
-    video.controls = reducedMotion.matches; // sin reproducción automática, la persona decide
-    video.setAttribute('aria-label', title);
-    video.src = media;
-    return video;
-  }
-  const img = el('img', 'work__media');
-  img.alt = title;
-  img.loading = 'lazy';
-  img.decoding = 'async';
-  img.src = media;
-  return img;
-}
-
-function workItem(work) {
-  const item = el('li');
-  const box = el(work.url ? 'a' : 'div', 'work');
-  if (work.url) {
-    box.href = work.url;
-    box.target = '_blank';
-    box.rel = 'noopener noreferrer';
-    box.setAttribute('aria-label', `${work.title} (se abre en otra pestaña)`);
-  }
-
-  const frame = el('span', 'work__frame');
-  const media = workMedia(work);
-  media.addEventListener('error', () => {
-    if (IS_LOCAL) {
-      frame.replaceWith(emptyWork(`No se encontró ${work.media}`));
-      return;
-    }
-    const list = item.parentElement;
-    item.remove();
-    if (list && !list.children.length) list.hidden = true;
-  }, { once: true });
-  frame.append(media);
-
-  const caption = el('span', 'work__caption');
-  const title = el('span', 'work__title');
-  title.textContent = work.title;
-  if (work.url) title.insertAdjacentHTML('beforeend', LINK_ICON);
-  caption.append(title);
-  if (work.note) {
-    const note = el('span', 'work__note');
-    note.textContent = work.note;
-    caption.append(note);
-  }
-
-  box.append(frame, caption);
-  item.append(box);
-  return item;
-}
-
-function renderWorks() {
-  for (const list of document.querySelectorAll('[data-works]')) {
-    const key = list.dataset.works;
-    const works = (WORKS[key] || []).filter((w) => w.title && w.media);
-    if (works.length) {
-      list.replaceChildren(...works.map(workItem));
-    } else if (IS_LOCAL) {
-      list.replaceChildren(...Array.from({ length: EMPTY_SLOTS[key] }, () => {
-        const item = el('li');
-        item.append(emptyWork(`assets/works/${key}/`));
-        return item;
-      }));
-    } else {
-      continue;
-    }
-    list.hidden = false;
-  }
-
-  // Los videos solo se reproducen mientras están a la vista
-  if (reducedMotion.matches) return;
-  const watcher = new IntersectionObserver((entries) => {
-    for (const { target, isIntersecting } of entries) {
-      if (isIntersecting) target.play().catch(() => {});
-      else target.pause();
-    }
-  }, { threshold: 0.35 });
-  document.querySelectorAll('video.work__media').forEach((v) => watcher.observe(v));
-}
-
-/* --------------------------------------------------------------------------
    Inicio
    -------------------------------------------------------------------------- */
 
 document.getElementById('year').textContent = String(new Date().getFullYear());
-bindTabs();
-addWheel('soluciones', SERVICES);
-addWheel('founder', FOUNDER);
 document.querySelectorAll('.hero').forEach(flipLetters);
-
-renderWorks();
 
 loadProducts().then((list) => {
   const items = list.map((p) => ({ ...p, isProduct: true }));
   if (items.length < MIN_SLOTS) {
     items.push({ name: 'Próximamente', description: 'El siguiente producto de la fábrica.', soon: true });
   }
-  addWheel('software', items);
+  startRide([items, SERVICES, FOUNDER]);
 });
 
 // El fondo arranca cuando la página ya cargó, para no competir con el contenido
